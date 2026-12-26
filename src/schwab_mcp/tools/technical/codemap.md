@@ -35,6 +35,11 @@ move helpers.
   Its intraday fetch opts out of extended hours through `fetch_price_frame()`;
   return-based methods use only consecutive regular-session bars. The response
   includes the per-bar estimate, session convention, and effective annualization.
+- `expected_move()` filters the option chain to an exact expiration when one is
+  requested, selects a compatible same-strike pair with usable premiums, and
+  discloses the selected contracts, premium sources, and available quote times.
+  It estimates a heuristic straddle-based range and labels manual premiums as
+  unverified.
 
 ## Flow
 

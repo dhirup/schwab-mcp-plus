@@ -1,6 +1,6 @@
 [project]
 name = "schwab-mcp-plus"
-version = "0.9.2"
+version = "0.9.3"
 description = "Schwab Model Context Protocol (MCP) for the Schwab API"
 readme = "README.md"
 authors = [
