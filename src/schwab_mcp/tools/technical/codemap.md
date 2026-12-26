@@ -31,6 +31,11 @@ move helpers.
   directly because the pinned `pandas_ta_classic` versions do not expose a
   compatible pivot-point function. Volatility tools use pandas/numpy math for
   domain-specific statistics and compact summaries.
+- `vwap()` uses HLC3 and bar volume directly. `length` selects rolling VWAP
+  over supplied bars, including zero-volume positions. Default intraday VWAP
+  uses Eastern regular sessions and reports whether each value includes a
+  complete sequence from the open. The shared fetcher can retain empty candle
+  positions for rolling windows.
 - `historical_volatility()` estimates variation per bar and scales it by interval.
   Its intraday fetch opts out of extended hours through `fetch_price_frame()`;
   return-based methods use only consecutive regular-session bars. The response
