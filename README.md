@@ -254,6 +254,10 @@ with no calibrated probability of coverage. Despite their names, the existing
 `expected_move_percent` and `adjusted_move_percent` fields are ratios, so
 `0.02` means 2%.
 
+For an underlying price of 600 and call and put premiums of 5 each, the raw
+move is 10 (about 1.67%) and the adjusted move is 8.5 (about 1.42%) at the
+default multiplier. The 1x range is 591.5–608.5 and the 2x range is 583–617.
+
 ## Development
 
 To contribute to this project:
