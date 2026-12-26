@@ -146,7 +146,7 @@ def test_require_approves_on_ok_reply(monkeypatch: pytest.MonkeyPatch) -> None:
     decision = await_result(scenario())
 
     assert decision is ApprovalDecision.APPROVED
-    assert "schwab-mcp" in sent[0]
+    assert "schwab-mcp-plus" in sent[0]
     assert "approved" in sent[-1]
 
 
@@ -370,7 +370,7 @@ def test_render_body_cancel_order_with_account_name() -> None:
     manager = SignalApprovalManager(_settings(account_names={"5805": "Rollover IRA"}))
     body = manager._render_body(_request(tool_name="cancel_order", arguments=_cancel_args()))
 
-    assert "schwab-mcp wants to cancel order 1006299986057 in the Rollover IRA account." in body
+    assert "schwab-mcp-plus wants to cancel order 1006299986057 in the Rollover IRA account." in body
     assert _FULL_HASH not in body
 
 
@@ -388,7 +388,7 @@ def test_render_body_place_previewed_order_with_account_name() -> None:
     body = manager._render_body(_request(tool_name="place_previewed_order", arguments=_previewed_args()))
 
     assert (
-        "schwab-mcp wants to place a previewed order in the Rollover IRA account "
+        "schwab-mcp-plus wants to place a previewed order in the Rollover IRA account "
         "(previewed via preview_equity_order):\nBUY 5 XYZ LIMIT @ 12.34" in body
     )
     assert _FULL_HASH not in body
@@ -456,7 +456,7 @@ def test_render_body_falls_back_to_verbose_for_unknown_tool() -> None:
         )
     )
 
-    assert "schwab-mcp wants to call: place_option_combo_order" in body
+    assert "schwab-mcp-plus wants to call: place_option_combo_order" in body
     assert "legs = " in body
     assert '"ok" to approve' in body
 
@@ -474,7 +474,7 @@ def test_render_body_recovers_from_renderer_exception(
     manager = SignalApprovalManager(_settings())
     body = manager._render_body(_request(tool_name="cancel_order", arguments=_cancel_args()))
 
-    assert "schwab-mcp wants to call: cancel_order" in body
+    assert "schwab-mcp-plus wants to call: cancel_order" in body
 
 
 def test_parse_account_names_handles_comma_split_and_repeats() -> None:

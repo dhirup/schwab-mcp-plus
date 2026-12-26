@@ -1,4 +1,4 @@
-"""Tool registration aggregator for all Schwab MCP tool modules."""
+"""Tool registration aggregator for all Schwab MCP Plus tool modules."""
 
 from __future__ import annotations
 

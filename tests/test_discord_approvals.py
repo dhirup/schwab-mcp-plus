@@ -200,7 +200,7 @@ async def test_oversized_arguments_are_denied_with_notice_not_approval() -> None
 
     channel.send.assert_awaited_once()
     assert channel.send.await_args.kwargs == {
-        "content": "❌ schwab-mcp auto-denied 'place_order' (approval approval-1): "
+        "content": "❌ schwab-mcp-plus auto-denied 'place_order' (approval approval-1): "
         "arguments exceed Discord's 1024-character display limit. "
         "Approving a partial view is unsafe."
     }

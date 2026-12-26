@@ -1578,4 +1578,4 @@ def test_register_warns_when_ta_extra_missing(monkeypatch, caplog):
     with caplog.at_level(logging.WARNING, logger=technical.__name__):
         technical.register(server, allow_write=False)
 
-    assert "schwab-mcp[ta]" in caplog.text
+    assert "schwab-mcp-plus[ta]" in caplog.text

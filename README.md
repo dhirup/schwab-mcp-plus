@@ -1,6 +1,6 @@
-# Schwab Model Context Protocol Server
+# Schwab MCP Plus
 
-The **Schwab Model Context Protocol (MCP) Server** connects your Schwab account to LLM-based applications (like Claude Desktop or other MCP clients), allowing them to retrieve market data, check account status, and (optionally) place orders under your supervision.
+**Schwab MCP Plus** connects your Schwab account to MCP clients for market data, account status, and optional approval-gated trading. It is a fork of [jkoelker/schwab-mcp](https://github.com/jkoelker/schwab-mcp).
 
 ## Features
 
@@ -24,18 +24,18 @@ For most users, installing via `uv tool` or `pip` is easiest:
 
 ```bash
 # Using uv (recommended for isolation)
-uv tool install 'schwab-mcp[ta] @ git+https://github.com/jkoelker/schwab-mcp.git'
+uv tool install 'schwab-mcp-plus[ta] @ git+https://github.com/dhirup/schwab-mcp-plus.git'
 
 # Using pip
-pip install 'schwab-mcp[ta] @ git+https://github.com/jkoelker/schwab-mcp.git'
+pip install 'schwab-mcp-plus[ta] @ git+https://github.com/dhirup/schwab-mcp-plus.git'
 ```
 
 The `ta` extra installs pandas and pandas-ta-classic for the technical-analysis
 tools (SMA, RSI, ...). Without it those tools are skipped at startup with a
 warning; pass `--no-technical-tools` to run without them deliberately. Add the
-`signal` extra (`schwab-mcp[ta,signal]`) for Signal approvals.
+`signal` extra (`schwab-mcp-plus[ta,signal]`) for Signal approvals.
 
-Pass secrets through environment variables (or `schwab-mcp save-credentials`)
+Pass secrets through environment variables (or `schwab-mcp-plus save-credentials`)
 rather than command-line flags, which are visible to other local users in
 `ps` and end up in shell history:
 
@@ -51,13 +51,15 @@ Before running the server, you must authenticate with Schwab to generate a token
 
 ```bash
 # If installed via uv tool or pip (with SCHWAB_CLIENT_ID / SCHWAB_CLIENT_SECRET exported)
-schwab-mcp auth --callback-url https://127.0.0.1:8182
+schwab-mcp-plus auth --callback-url https://127.0.0.1:8182
 
 # If running from source
-uv run schwab-mcp auth --callback-url https://127.0.0.1:8182
+uv run schwab-mcp-plus auth --callback-url https://127.0.0.1:8182
 ```
 
-This will open a browser window for you to log in to Schwab. Once complete, a token will be saved to `~/.local/share/schwab-mcp/token.yaml`.
+This opens a browser for Schwab sign-in and saves the token in the platform’s user-data directory under `schwab-mcp-plus`. On Linux the default is `~/.local/share/schwab-mcp-plus/token.yaml`. On macOS it is `~/Library/Application Support/schwab-mcp-plus/token.yaml`.
+
+When upgrading a native install, stop the old server and move its `schwab-mcp` user-data directory to `schwab-mcp-plus` if the new directory does not exist. This preserves tokens and credentials.
 
 ### Running the Server
 
@@ -67,20 +69,20 @@ Start the MCP server to expose the tools to your MCP client.
 # Credentials come from SCHWAB_CLIENT_ID / SCHWAB_CLIENT_SECRET (see above).
 
 # Basic Read-Only Mode (Safest)
-schwab-mcp server
+schwab-mcp-plus server
 
 # Streamable HTTP (for reverse proxies / remote MCP connectors)
-schwab-mcp server --http --host 127.0.0.1 --port 8000
+schwab-mcp-plus server --http --host 127.0.0.1 --port 8000
 
 # With Trading Enabled (Requires Discord Approval; token from SCHWAB_MCP_DISCORD_TOKEN)
-schwab-mcp server \
+schwab-mcp-plus server \
   --discord-channel-id CHANNEL_ID \
   --discord-approver YOUR_USER_ID
 
 # Or approve over Signal instead (requires a local bbernhard/signal-cli-rest-api
 # daemon running in MODE=json-rpc or json-rpc-native; other modes cannot
 # stream replies and silently consume them)
-schwab-mcp server \
+schwab-mcp-plus server \
   --signal-account +15555550100 \
   --signal-approver +15555550199
 ```
@@ -117,7 +119,7 @@ You can configure the server using CLI flags or Environment Variables.
 
 ### Container Usage
 
-A Docker/Podman image is available at `ghcr.io/jkoelker/schwab-mcp`.
+A Docker/Podman image is available at `ghcr.io/dhirup/schwab-mcp-plus`.
 For this fork's startup page, OAuth callback listener, and managed MCP process,
 see the [Container Control Panel guide](docs/control-panel.md).
 
@@ -127,8 +129,8 @@ For direct server usage:
 podman run --rm -it \
   --env SCHWAB_CLIENT_ID=... \
   --env SCHWAB_CLIENT_SECRET=... \
-  -v ~/.local/share/schwab-mcp:/schwab-mcp \
-  ghcr.io/jkoelker/schwab-mcp:latest server --token-path /schwab-mcp/token.yaml
+  -v ~/.local/share/schwab-mcp-plus:/schwab-mcp-plus \
+  ghcr.io/dhirup/schwab-mcp-plus:latest server --token-path /schwab-mcp-plus/token.yaml
 ```
 
 ## Available Tools
@@ -181,8 +183,8 @@ To contribute to this project:
 
 ```bash
 # Clone and install dependencies
-git clone https://github.com/jkoelker/schwab-mcp.git
-cd schwab-mcp
+git clone https://github.com/dhirup/schwab-mcp-plus.git
+cd schwab-mcp-plus
 uv sync
 
 # Run tests

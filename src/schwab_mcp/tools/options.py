@@ -1,4 +1,4 @@
-"""Option chain and expiration tools for the Schwab MCP server."""
+"""Option chain and expiration tools for the Schwab MCP Plus server."""
 
 import datetime
 from collections.abc import Callable

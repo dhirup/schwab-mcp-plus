@@ -47,6 +47,7 @@ info/
 
 # Environment files
 .env
+.schwab-mcp-plus-data/
 .schwab-mcp-data/
 
 # Python

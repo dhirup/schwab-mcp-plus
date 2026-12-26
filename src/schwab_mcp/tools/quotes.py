@@ -1,4 +1,4 @@
-"""Quote retrieval tools for the Schwab MCP server."""
+"""Quote retrieval tools for the Schwab MCP Plus server."""
 
 import re
 from collections.abc import Callable

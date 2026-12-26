@@ -145,7 +145,7 @@ class DiscordApprovalManager(ApprovalManager):
                 channel = await self._ensure_channel()
                 await channel.send(
                     content=(
-                        f"❌ schwab-mcp auto-denied '{request.tool_name}' "
+                        f"❌ schwab-mcp-plus auto-denied '{request.tool_name}' "
                         f"(approval {request.id}): arguments exceed Discord's "
                         "1024-character display limit. Approving a partial "
                         "view is unsafe."

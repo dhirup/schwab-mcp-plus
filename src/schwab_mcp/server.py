@@ -1,4 +1,4 @@
-"""MCPServer server setup and lifecycle management for schwab-mcp."""
+"""MCPServer server setup and lifecycle management for schwab-mcp-plus."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ class StaticBearerTokenVerifier:
             return None
         return AccessToken(
             token=token,
-            client_id="schwab-mcp-static-client",
+            client_id="schwab-mcp-plus-static-client",
             scopes=["mcp:access"],
             subject="configured-client",
         )

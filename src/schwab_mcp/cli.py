@@ -1,4 +1,4 @@
-"""Click CLI commands for schwab-mcp: auth, server, save-credentials."""
+"""Click CLI commands for schwab-mcp-plus: auth, server, save-credentials."""
 
 import os
 import sys
@@ -31,7 +31,7 @@ from schwab_mcp.control_panel import (
 )
 from schwab_mcp.server import SchwabMCPServer, send_error_response
 
-APP_NAME = "schwab-mcp"
+APP_NAME = "schwab-mcp-plus"
 TOKEN_MAX_AGE_SECONDS = schwab_auth.DEFAULT_MAX_TOKEN_AGE_SECONDS
 
 
@@ -102,7 +102,7 @@ def auth(
         click.echo(
             "Error: client-id and client-secret are required. "
             "Provide via --client-id/--client-secret, env vars, "
-            "or store in credentials file with 'schwab-mcp save-credentials'.",
+            "or store in credentials file with 'schwab-mcp-plus save-credentials'.",
             err=True,
         )
         raise SystemExit(1)
@@ -366,7 +366,7 @@ def server(
     host: str,
     port: int,
 ) -> int:
-    """Run the Schwab MCP server."""
+    """Run the Schwab MCP Plus server."""
     creds = tokens.load_credentials(tokens.credentials_path(APP_NAME))
     client_id = client_id or creds.client_id
     client_secret = client_secret or creds.client_secret
@@ -374,7 +374,7 @@ def server(
         send_error_response(
             "client-id and client-secret are required. "
             "Provide via --client-id/--client-secret, env vars, "
-            "or store in credentials file with 'schwab-mcp save-credentials'.",
+            "or store in credentials file with 'schwab-mcp-plus save-credentials'.",
             code=400,
             details={
                 "missing_client_id": not bool(client_id),
@@ -420,7 +420,7 @@ def server(
     # Check token age
     if client.token_age() >= TOKEN_MAX_AGE_SECONDS:
         send_error_response(
-            "Token is older than 5 days. Please run 'schwab-mcp auth' to re-authenticate.",
+            "Token is older than 5 days. Please run 'schwab-mcp-plus auth' to re-authenticate.",
             code=401,
             details={
                 "token_expired": True,

@@ -1,6 +1,6 @@
-# Schwab MCP: End-User Docker Compose Guide
+# Schwab MCP Plus: End-User Docker Compose Guide
 
-Use this guide to run the published Schwab MCP container without cloning or
+Use this guide to run the published Schwab MCP Plus container without cloning or
 building the project source.
 
 You only need these files:
@@ -12,7 +12,7 @@ You only need these files:
 
 The Compose configuration pulls the published images:
 
-- `ghcr.io/dhirup/schwab-mcp:latest`
+- `ghcr.io/dhirup/schwab-mcp-plus:latest`
 - `ghcr.io/openai/tunnel-client:latest` when ChatGPT tunneling is enabled
 
 ## Prerequisites
@@ -30,8 +30,8 @@ https://127.0.0.1:8443/callback
 Create a folder for the deployment files and persistent application data:
 
 ```bash
-mkdir schwab-mcp
-cd schwab-mcp
+mkdir schwab-mcp-plus
+cd schwab-mcp-plus
 ```
 
 Download `compose.yaml` and `.env.example` from the repository and place them
@@ -75,7 +75,7 @@ The server refuses configured bearer tokens shorter than 32 characters.
 Keep `.env` private. It contains credentials and should not be shared or
 committed to version control.
 
-## 3. Start Schwab MCP
+## 3. Start Schwab MCP Plus
 
 Pull the latest image and start the service:
 
@@ -100,7 +100,7 @@ The control panel lets you:
 - Authenticate with Schwab from the page when token refresh/login is needed
 
 When you save settings in the control panel UI, those values are persisted to
-`.schwab-mcp-data/control-panel-settings.json` and loaded automatically on the
+`.schwab-mcp-plus-data/control-panel-settings.json` and loaded automatically on the
 next startup.
 
 By default, the control panel runs MCP continuously and starts it on launch.
@@ -117,31 +117,37 @@ https://127.0.0.1:8443/callback
 The MCP endpoint inside the Compose network is always:
 
 ```text
-http://schwab-mcp:8000/mcp
+http://schwab-mcp-plus:8000/mcp
 ```
 The endpoint is not published to the host. Tunnel sidecars reach MCP over the
 private Compose network.
 
 ## Persistent files
 
+When upgrading an existing deployment, stop the old Compose stack before starting
+the new one so it releases the host ports. Rename the old `.schwab-mcp-data`
+directory to `.schwab-mcp-plus-data` if the destination does not exist, or set
+`SCHWAB_MCP_DATA_DIR` to the existing directory in `.env`. Preserve the rest of
+your `.env` to keep the existing ChatGPT and Claude tunnel settings.
+
 Compose stores persistent data in:
 
 ```text
-./.schwab-mcp-data/
+./.schwab-mcp-plus-data/
 ```
 
 It contains the Schwab token, saved credentials, and OAuth callback
 certificate, plus saved control-panel runtime configuration:
 
 ```text
-.schwab-mcp-data/token.yaml
-.schwab-mcp-data/credentials.yaml
-.schwab-mcp-data/control-panel-settings.json
-.schwab-mcp-data/ssl/callback-cert.pem
-.schwab-mcp-data/ssl/callback-key.pem
+.schwab-mcp-plus-data/token.yaml
+.schwab-mcp-plus-data/credentials.yaml
+.schwab-mcp-plus-data/control-panel-settings.json
+.schwab-mcp-plus-data/ssl/callback-cert.pem
+.schwab-mcp-plus-data/ssl/callback-key.pem
 ```
 
-Keep `.schwab-mcp-data` when stopping or updating the container. Delete it only
+Keep `.schwab-mcp-plus-data` when stopping or updating the container. Delete it only
 if you intentionally want to remove saved authentication data.
 
 ## Optional: connect ChatGPT with OpenAI Secure MCP Tunnel
@@ -258,10 +264,10 @@ Check container status:
 docker compose ps
 ```
 
-View Schwab MCP and control-panel logs:
+View Schwab MCP Plus and control-panel logs:
 
 ```bash
-docker compose logs -f schwab-mcp
+docker compose logs -f schwab-mcp-plus
 ```
 
 View OpenAI tunnel logs:
@@ -337,7 +343,7 @@ portal to the exact same value.
 - Check:
 
 ```bash
-docker compose logs -f schwab-mcp
+docker compose logs -f schwab-mcp-plus
 ```
 
 ### A port is already in use
@@ -374,18 +380,18 @@ docker compose logs -f chatgpt-tunnel
   `https://<your-ngrok-domain>/mcp`.
 - If ngrok shows error `8012`, upstream is unreachable (usually MCP not
   started yet).
-- If Schwab MCP logs show `POST / ... 404`, Claude is hitting `/` instead of
+- If Schwab MCP Plus logs show `POST / ... 404`, Claude is hitting `/` instead of
   `/mcp`.
 - Check:
 
 ```bash
 docker compose ps
-docker compose logs -f schwab-mcp claude-tunnel
+docker compose logs -f schwab-mcp-plus claude-tunnel
 ```
 
 ## Security
 
-- Keep `.env` and `.schwab-mcp-data` private.
+- Keep `.env` and `.schwab-mcp-plus-data` private.
 - Set `SCHWAB_MCP_AUTH_TOKEN` before enabling the `chatgpt` or `claude`
   profile.
 - Do not commit them to Git or share them with support.

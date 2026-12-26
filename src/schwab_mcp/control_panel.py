@@ -1,4 +1,4 @@
-"""Browser control panel and supervisor for containerized Schwab MCP."""
+"""Browser control panel and supervisor for containerized Schwab MCP Plus."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ from schwab_mcp import auth as mcp_auth, tokens
 
 logger = logging.getLogger(__name__)
 
-APP_NAME = "schwab-mcp"
+APP_NAME = "schwab-mcp-plus"
 DEFAULT_CALLBACK_URL = "https://127.0.0.1:8443/callback"
 DEFAULT_AUTO_START_TIME = "09:30"
 DEFAULT_AUTO_STOP_TIME = "16:00"
@@ -668,7 +668,7 @@ def _startup_html() -> str:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Schwab MCP Control Panel</title>
+  <title>Schwab MCP Plus Control Panel</title>
   <style>
     :root { color-scheme: light dark; font-family: Inter, system-ui, sans-serif; }
     body { margin: 0 auto; max-width: 1100px; padding: 1.5rem; }
@@ -685,7 +685,7 @@ def _startup_html() -> str:
   </style>
 </head>
 <body>
-  <h1>Schwab MCP Control Panel</h1>
+  <h1>Schwab MCP Plus Control Panel</h1>
   <div class="card">
     <h2 id="status" class="stopped">MCP: STOPPED</h2>
     <p id="event"></p>
@@ -828,7 +828,7 @@ def _startup_html() -> str:
       const link = document.createElement('a');
       const timestamp = new Date().toISOString().replaceAll(':', '-');
       link.href = url;
-      link.download = `schwab-mcp-logs-${timestamp}.txt`;
+      link.download = `schwab-mcp-plus-logs-${timestamp}.txt`;
       document.body.appendChild(link);
       link.click();
       link.remove();

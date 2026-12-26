@@ -58,7 +58,7 @@ def test_static_bearer_token_verifier_rejects_weak_token() -> None:
 
 def test_server_configures_bearer_auth_when_token_is_present() -> None:
     server = SchwabMCPServer(
-        "schwab-mcp",
+        "schwab-mcp-plus",
         cast(AsyncClient, DummyAsyncClient()),
         approval_manager=DummyApprovalManager(),
         allow_write=False,
@@ -71,7 +71,7 @@ def test_server_configures_bearer_auth_when_token_is_present() -> None:
 
 def test_streamable_http_requires_bearer_token() -> None:
     server = SchwabMCPServer(
-        "schwab-mcp",
+        "schwab-mcp-plus",
         cast(AsyncClient, DummyAsyncClient()),
         approval_manager=DummyApprovalManager(),
         allow_write=False,
@@ -101,7 +101,7 @@ def test_server_configures_client_lifespan() -> None:
     client = cast(AsyncClient, dummy_client)
     approval_manager = DummyApprovalManager()
     server = SchwabMCPServer(
-        "schwab-mcp",
+        "schwab-mcp-plus",
         client,
         approval_manager=approval_manager,
         allow_write=False,
@@ -131,7 +131,7 @@ def test_lifespan_keeps_shared_client_open_across_sessions() -> None:
     client = cast(AsyncClient, dummy_client)
     approval_manager = DummyApprovalManager()
     server = SchwabMCPServer(
-        "schwab-mcp",
+        "schwab-mcp-plus",
         client,
         approval_manager=approval_manager,
         allow_write=False,
@@ -175,7 +175,7 @@ def test_lifespan_logs_error_when_approval_manager_stop_raises(caplog) -> None:
     client = cast(AsyncClient, dummy_client)
     failing_approval = FailingApprovalManager()
     server = SchwabMCPServer(
-        "schwab-mcp",
+        "schwab-mcp-plus",
         client,
         approval_manager=failing_approval,
         allow_write=False,
@@ -216,7 +216,7 @@ def test_toon_transform_returns_string_payload_unchanged(monkeypatch) -> None:
     approval_manager = DummyApprovalManager()
 
     SchwabMCPServer(
-        "schwab-mcp",
+        "schwab-mcp-plus",
         client,
         approval_manager=approval_manager,
         allow_write=False,
@@ -248,7 +248,7 @@ def test_json_strip_transform_returns_string_payload_unchanged(monkeypatch) -> N
     approval_manager = DummyApprovalManager()
 
     SchwabMCPServer(
-        "schwab-mcp",
+        "schwab-mcp-plus",
         client,
         approval_manager=approval_manager,
         allow_write=False,
@@ -272,7 +272,7 @@ async def test_server_run_calls_run_stdio_async(monkeypatch) -> None:
     client = cast(AsyncClient, dummy_client)
     approval_manager = DummyApprovalManager()
     server = SchwabMCPServer(
-        "schwab-mcp",
+        "schwab-mcp-plus",
         client,
         approval_manager=approval_manager,
         allow_write=False,
@@ -295,7 +295,7 @@ async def test_server_run_http_calls_streamable_http(monkeypatch) -> None:
     client = cast(AsyncClient, dummy_client)
     approval_manager = DummyApprovalManager()
     server = SchwabMCPServer(
-        "schwab-mcp",
+        "schwab-mcp-plus",
         client,
         approval_manager=approval_manager,
         allow_write=False,

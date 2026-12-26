@@ -1,4 +1,4 @@
-"""Transaction history tools for the Schwab MCP server."""
+"""Transaction history tools for the Schwab MCP Plus server."""
 
 from collections.abc import Callable
 from typing import Annotated, Any

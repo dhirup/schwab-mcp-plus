@@ -2836,7 +2836,7 @@ wheels = [
 ]
 
 [[package]]
-name = "schwab-mcp"
+name = "schwab-mcp-plus"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

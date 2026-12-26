@@ -1003,4 +1003,4 @@ def test_server_with_stale_or_missing_token_exits_401_without_login_flow(
     assert login_calls == []
     assert result.exit_code != 0
     assert '"code":401' in result.output
-    assert "schwab-mcp auth" in result.output
+    assert "schwab-mcp-plus auth" in result.output

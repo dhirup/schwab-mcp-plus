@@ -1,6 +1,6 @@
 # Discord Approval Setup
 
-To use the account modification tools (placing orders, cancelling orders, etc.) safely, `schwab-mcp` can be configured to require approval via a Discord channel. This prevents an LLM from executing trades without your explicit confirmation.
+To use the account modification tools (placing orders, cancelling orders, etc.) safely, `schwab-mcp-plus` can be configured to require approval via a Discord channel. This prevents an LLM from executing trades without your explicit confirmation.
 
 ## 1. Create a Discord Application
 
@@ -59,7 +59,7 @@ flag, which other local users can see in `ps` and which lands in shell history:
 export SCHWAB_MCP_DISCORD_TOKEN="YOUR_BOT_TOKEN"
 export SCHWAB_MCP_DISCORD_CHANNEL_ID="YOUR_CHANNEL_ID"
 export SCHWAB_MCP_DISCORD_APPROVERS="YOUR_USER_ID"
-uv run schwab-mcp server ...
+uv run schwab-mcp-plus server ...
 ```
 
 The channel and approvers can also be passed as `--discord-channel-id` and

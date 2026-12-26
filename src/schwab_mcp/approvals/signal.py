@@ -32,7 +32,7 @@ def _require_websockets():
         import websockets.exceptions  # noqa: F401 - not exposed as a lazy top-level attribute
     except ImportError as exc:  # pragma: no cover - exercised only without the dependency
         raise RuntimeError(
-            "Signal approvals require the websockets dependency; install it with: pip install 'schwab-mcp[signal]'"
+            "Signal approvals require the websockets dependency; install it with: pip install 'schwab-mcp-plus[signal]'"
         ) from exc
     return websockets
 
@@ -72,7 +72,7 @@ class SignalApprovalSettings:
     "Rollover IRA"``). Used by the per-tool message renderers to refer to
     accounts by name instead of by redacted-hash suffix. Empty map preserves
     the previous behaviour (always show ``…XXXX``)."""
-    agent_name: str = "schwab-mcp"
+    agent_name: str = "schwab-mcp-plus"
     """Name used as the actor in approval messages ("<agent_name> wants to
     ..."). Deployments that front an LLM agent can set this to the agent's
     display name so reviewers see who is asking."""
@@ -149,7 +149,7 @@ class SignalApprovalManager(ApprovalManager):
                 len(body),
             )
             await self._send_best_effort(
-                f"❌ schwab-mcp auto-denied '{request.tool_name}' "
+                f"❌ schwab-mcp-plus auto-denied '{request.tool_name}' "
                 f"(approval {request.id}): arguments too large to display in "
                 f"full ({len(body)} chars). Approving a partial view is unsafe."
             )
@@ -175,7 +175,7 @@ class SignalApprovalManager(ApprovalManager):
                 request.tool_name,
             )
             await self._send_best_effort(
-                f"❌ schwab-mcp auto-denied '{request.tool_name}' "
+                f"❌ schwab-mcp-plus auto-denied '{request.tool_name}' "
                 f"(approvals {colliding.request.id} and {request.id}): duplicate "
                 f"Signal message timestamp, replies cannot be correlated safely."
             )
@@ -186,7 +186,7 @@ class SignalApprovalManager(ApprovalManager):
         except asyncio.TimeoutError:
             decision = ApprovalDecision.EXPIRED
             await self._send_best_effort(
-                f"⏱️ schwab-mcp approval {request.id} for "
+                f"⏱️ schwab-mcp-plus approval {request.id} for "
                 f"'{request.tool_name}' expired after "
                 f"{int(self._settings.timeout_seconds)}s."
             )
@@ -287,7 +287,7 @@ class SignalApprovalManager(ApprovalManager):
         # Send the notice outside the receive loop: an inline await here would
         # block every other reply behind one stalled send.
         self._spawn_notice(
-            f"{marker} schwab-mcp approval {pending.request.id} for "
+            f"{marker} schwab-mcp-plus approval {pending.request.id} for "
             f"'{pending.request.tool_name}' {decision.value} by {source}."
         )
 

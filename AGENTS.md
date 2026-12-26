@@ -38,8 +38,8 @@ tests/
 uv sync
 
 # Run the CLI
-uv run schwab-mcp --help
-uv run schwab-mcp server --help
+uv run schwab-mcp-plus --help
+uv run schwab-mcp-plus server --help
 
 # Type checking
 uv run pyright
@@ -194,7 +194,7 @@ def test_get_market_hours_handles_string_inputs(monkeypatch):
 
 - Store credentials via environment variables or `.env` files
 - Required: `SCHWAB_CLIENT_ID`, `SCHWAB_CLIENT_SECRET`, `SCHWAB_CALLBACK_URL`
-- Never commit tokens from `~/.local/share/schwab-mcp/`
+- Never commit tokens from `~/.local/share/schwab-mcp-plus/`
 - Changes enabling `--jesus-take-the-wheel` require documented safeguards
 
 ## Commit Message Format

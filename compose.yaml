@@ -1,6 +1,6 @@
 services:
-  schwab-mcp:
-    image: ghcr.io/dhirup/schwab-mcp:latest
+  schwab-mcp-plus:
+    image: ghcr.io/dhirup/schwab-mcp-plus:latest
     ports:
       - "127.0.0.1:${SCHWAB_MCP_UI_PORT:-8888}:8888"
       - "127.0.0.1:${SCHWAB_MCP_CALLBACK_PORT:-8443}:8443"
@@ -15,7 +15,7 @@ services:
       SCHWAB_MCP_RUN_ON_WEEKENDS: ${SCHWAB_MCP_RUN_ON_WEEKENDS:-true}
       SCHWAB_MCP_AUTH_TOKEN: ${SCHWAB_MCP_AUTH_TOKEN:-}
     volumes:
-      - ${SCHWAB_MCP_DATA_DIR:-./.schwab-mcp-data}:/root/.local/share/schwab-mcp
+      - ${SCHWAB_MCP_DATA_DIR:-./.schwab-mcp-plus-data}:/root/.local/share/schwab-mcp-plus
     restart: unless-stopped
     healthcheck:
       test:
@@ -41,15 +41,15 @@ services:
           export MCP_EXTRA_HEADERS="Authorization: Bearer $${SCHWAB_MCP_AUTH_TOKEN}"
           export MCP_DISCOVERY_EXTRA_HEADERS="$${MCP_EXTRA_HEADERS}"
         fi
-        until nc -z schwab-mcp 8000; do
-          echo "Waiting for Schwab MCP to start on port 8000..."
+        until nc -z schwab-mcp-plus 8000; do
+          echo "Waiting for Schwab MCP Plus to start on port 8000..."
           sleep 2
         done
         exec /usr/bin/tunnel-client run
     environment:
       CONTROL_PLANE_API_KEY: ${OPENAI_TUNNEL_API_KEY:-}
       CONTROL_PLANE_TUNNEL_ID: ${OPENAI_TUNNEL_ID:-}
-      MCP_SERVER_URL: http://schwab-mcp:8000/mcp
+      MCP_SERVER_URL: http://schwab-mcp-plus:8000/mcp
       SCHWAB_MCP_AUTH_TOKEN: ${SCHWAB_MCP_AUTH_TOKEN:-}
       LOG_LEVEL: ${OPENAI_TUNNEL_LOG_LEVEL:-info}
       LOG_FORMAT: ${OPENAI_TUNNEL_LOG_FORMAT:-json}
@@ -57,7 +57,7 @@ services:
     ports:
       - "127.0.0.1:${OPENAI_TUNNEL_ADMIN_PORT:-8081}:8080"
     depends_on:
-      schwab-mcp:
+      schwab-mcp-plus:
         condition: service_healthy
     restart: unless-stopped
 
@@ -71,7 +71,7 @@ services:
     command:
       - |
         : "$${SCHWAB_MCP_AUTH_TOKEN:?Set SCHWAB_MCP_AUTH_TOKEN before exposing MCP through ngrok}"
-        exec /bin/ngrok http http://schwab-mcp:8000 --traffic-policy-file /etc/ngrok/policy.yml
+        exec /bin/ngrok http http://schwab-mcp-plus:8000 --traffic-policy-file /etc/ngrok/policy.yml
     environment:
       NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
       SCHWAB_MCP_AUTH_TOKEN: ${SCHWAB_MCP_AUTH_TOKEN:-}
@@ -80,6 +80,6 @@ services:
     ports:
       - "127.0.0.1:${NGROK_ADMIN_PORT:-4040}:4040"
     depends_on:
-      schwab-mcp:
+      schwab-mcp-plus:
         condition: service_healthy
     restart: unless-stopped

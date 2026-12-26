@@ -93,9 +93,9 @@ class TestTokenPath:
             lambda app: captured.setdefault("app", app) or str(tmp_path),
         )
 
-        tokens.token_path("schwab-mcp")
+        tokens.token_path("schwab-mcp-plus")
 
-        assert captured["app"] == "schwab-mcp"
+        assert captured["app"] == "schwab-mcp-plus"
 
 
 class TestTokenWriter:

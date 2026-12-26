@@ -1,4 +1,4 @@
-"""Entry point for the schwab-mcp package."""
+"""Entry point for the schwab-mcp-plus package."""
 
 from typing import Any
 

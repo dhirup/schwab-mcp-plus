@@ -1,6 +1,6 @@
 # Container Control Panel
 
-The control panel is a browser-based supervisor for running Schwab MCP in a
+The control panel is a browser-based supervisor for running Schwab MCP Plus in a
 container. It starts and stops the managed MCP process, displays MCP logs,
 handles Schwab OAuth reauthentication, and can stop the server at the
 configured end of the trading day.
@@ -45,7 +45,7 @@ docker compose --profile chatgpt up -d
 ```
 
 The tunnel sidecar forwards OpenAI tunnel requests to the private Compose
-endpoint `http://schwab-mcp:8000/mcp`. No public hostname or inbound tunnel
+endpoint `http://schwab-mcp-plus:8000/mcp`. No public hostname or inbound tunnel
 port is required. In ChatGPT Plugins, choose **Tunnel** and select or enter the
 same `OPENAI_TUNNEL_ID`.
 
@@ -84,7 +84,7 @@ start or stop Docker containers, because doing so would require exposing the
 host Docker socket to the application container.
 
 The OpenAI sidecar requires outbound HTTPS to `api.openai.com:443` and
-private Compose-network access to `schwab-mcp:8000`; it does not publish the
+private Compose-network access to `schwab-mcp-plus:8000`; it does not publish the
 MCP server through a public URL.
 
 Secure MCP Tunnel keeps the MCP server private and creates outbound-only HTTPS
@@ -99,7 +99,7 @@ docker compose --profile claude up -d
 ```
 
 The MCP endpoint remains private to the Compose network. The ngrok sidecar
-reaches it at `http://schwab-mcp:8000/mcp` without publishing port `8000` to
+reaches it at `http://schwab-mcp-plus:8000/mcp` without publishing port `8000` to
 the host.
 
 Set `NGROK_AUTHTOKEN` and a strong `SCHWAB_MCP_AUTH_TOKEN` in `.env` before
@@ -152,7 +152,7 @@ When you click **Save configuration**, the control-panel runtime settings are
 persisted to:
 
 ```text
-.schwab-mcp-data/control-panel-settings.json
+.schwab-mcp-plus-data/control-panel-settings.json
 ```
 
 Those saved settings are loaded on control-panel startup. Environment variables
@@ -198,8 +198,8 @@ docker run --rm -it \
   -e SCHWAB_CLIENT_ID="..." \
   -e SCHWAB_CLIENT_SECRET="..." \
   -e SCHWAB_CALLBACK_URL="https://127.0.0.1:8443/callback" \
-  -v "$HOME/.local/share/schwab-mcp:/root/.local/share/schwab-mcp" \
-  ghcr.io/dhirup/schwab-mcp:latest
+  -v "$HOME/.local/share/schwab-mcp-plus:/root/.local/share/schwab-mcp-plus" \
+  ghcr.io/dhirup/schwab-mcp-plus:latest
 ```
 
 ## OAuth troubleshooting

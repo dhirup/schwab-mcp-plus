@@ -1,8 +1,8 @@
-# Repository Atlas: schwab-mcp
+# Repository Atlas: schwab-mcp-plus
 
 ## Project Responsibility
 
-`schwab-mcp` is a Python MCP server that exposes Schwab brokerage data,
+`schwab-mcp-plus` is a Python MCP server that exposes Schwab brokerage data,
 market data, option chains, price history, optional technical indicators, and
 approval-gated order workflows to MCP clients. The repository packages a Click
 CLI, Schwab OAuth/token persistence helpers, a FastMCP stdio server, static MCP
@@ -32,7 +32,7 @@ Discord/Signal approval infrastructure for write operations.
 
 | Directory | Responsibility Summary | Detailed Map |
 |-----------|------------------------|--------------|
-| `src/` | Installable Python source tree containing the Schwab MCP server package and its CLI/runtime modules. | [View Map](src/codemap.md) |
+| `src/` | Installable Python source tree containing the Schwab MCP Plus server package and its CLI/runtime modules. | [View Map](src/codemap.md) |
 | `src/schwab_mcp/` | Core application package: CLI, OAuth/token lifecycle, FastMCP server adapter, context model, static resources, and preview cache. | [View Map](src/schwab_mcp/codemap.md) |
 | `src/schwab_mcp/approvals/` | Approval abstraction and the Discord- and Signal-backed approval workflows for Schwab write tools. | [View Map](src/schwab_mcp/approvals/codemap.md) |
 | `src/schwab_mcp/tools/` | MCP tool layer that adapts Schwab API operations, response shaping, order builders, preview/place workflows, and write approvals. | [View Map](src/schwab_mcp/tools/codemap.md) |
@@ -76,7 +76,7 @@ Discord/Signal approval infrastructure for write operations.
    parsing. Write tools either require generic approval wrapping or use the
    preview-then-place or preview-then-replace workflow for exact-spec order
    writes.
-6. Container startup uses `schwab-mcp control-panel`: it serves the UI on
+6. Container startup uses `schwab-mcp-plus control-panel`: it serves the UI on
    `:8888`, supervises a streamable-HTTP MCP child on `:8000`, listens for
    Schwab OAuth callbacks over HTTPS on the configured callback port, surfaces
    child logs to the UI, starts MCP on launch by default in always-on mode, and

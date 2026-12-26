@@ -1,5 +1,5 @@
 [project]
-name = "schwab-mcp"
+name = "schwab-mcp-plus"
 version = "0.1.0"
 description = "Schwab Model Context Protocol (MCP) for the Schwab API"
 readme = "README.md"
@@ -34,7 +34,7 @@ ta = [
 ]
 
 [project.scripts]
-schwab-mcp = "schwab_mcp:main"
+schwab-mcp-plus = "schwab_mcp:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -42,6 +42,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.metadata]
 allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/schwab_mcp"]
 
 [dependency-groups]
 dev = [

@@ -63,6 +63,6 @@ jobs:
         run: |
           python3 -m venv /tmp/wheel-venv
           wheel="$(ls dist/*.whl)"
-          /tmp/wheel-venv/bin/pip install "schwab-mcp[ta,signal] @ file://$PWD/$wheel"
-          /tmp/wheel-venv/bin/schwab-mcp --help
+          /tmp/wheel-venv/bin/pip install "schwab-mcp-plus[ta,signal] @ file://$PWD/$wheel"
+          /tmp/wheel-venv/bin/schwab-mcp-plus --help
           /tmp/wheel-venv/bin/python -I -c "import schwab_mcp.auth, pandas_ta_classic, websockets"

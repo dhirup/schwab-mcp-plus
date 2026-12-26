@@ -1,6 +1,6 @@
 # Security Policy
 
-`schwab-mcp` can read brokerage accounts and, when write tools are enabled,
+`schwab-mcp-plus` can read brokerage accounts and, when write tools are enabled,
 place orders. Please report security problems privately.
 
 ## Reporting a vulnerability

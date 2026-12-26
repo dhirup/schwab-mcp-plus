@@ -1,4 +1,4 @@
-"""Account and user-preference tools for the Schwab MCP server."""
+"""Account and user-preference tools for the Schwab MCP Plus server."""
 
 from collections.abc import Callable
 from dataclasses import dataclass

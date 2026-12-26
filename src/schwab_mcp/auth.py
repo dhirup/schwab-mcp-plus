@@ -1,4 +1,4 @@
-"""Wrappers around schwab.auth to inject the schwab-mcp token manager."""
+"""Wrappers around schwab.auth to inject the schwab-mcp-plus token manager."""
 
 import logging
 import urllib.parse
@@ -77,7 +77,7 @@ def easy_client(
     if not interactive:
         reason = "is older than the maximum token age" if token_manager.exists() else "does not exist"
         raise LoginRequiredError(
-            f"The Schwab token at {token_manager.path} {reason}. Run 'schwab-mcp auth' to log in again."
+            f"The Schwab token at {token_manager.path} {reason}. Run 'schwab-mcp-plus auth' to log in again."
         )
 
     client = client_from_login_flow(

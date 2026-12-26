@@ -58,11 +58,11 @@ RUN uv pip install --system --no-cache -r /tmp/dist/requirements.txt \
     && uv pip install --system --no-cache /tmp/dist/*.whl \
     && rm -rf /tmp/dist
 
-LABEL org.opencontainers.image.title="Schwab MCP Server" \
-      org.opencontainers.image.description="Model Context Protocol server for Schwab built on schwab-mcp." \
-      org.opencontainers.image.source="https://github.com/jkoelker/schwab-mcp"
+LABEL org.opencontainers.image.title="Schwab MCP Plus Server" \
+      org.opencontainers.image.description="Model Context Protocol server for Schwab built on schwab-mcp-plus." \
+      org.opencontainers.image.source="https://github.com/dhirup/schwab-mcp-plus"
 
 EXPOSE 8888 8000 8443
 
-ENTRYPOINT ["schwab-mcp"]
+ENTRYPOINT ["schwab-mcp-plus"]
 CMD ["control-panel", "--ui-host", "0.0.0.0", "--ui-port", "8888", "--mcp-host", "0.0.0.0", "--mcp-port", "8000"]

@@ -34,7 +34,7 @@ def register(
         # WARNING, not DEBUG: the tools are on by default, so a missing extra
         # would otherwise silently drop advertised tools.
         logger.warning(
-            "Technical analysis tools are disabled: install 'schwab-mcp[ta]', or pass --no-technical-tools "
+            "Technical analysis tools are disabled: install 'schwab-mcp-plus[ta]', or pass --no-technical-tools "
             "to silence this warning."
         )
         return

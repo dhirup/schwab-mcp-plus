@@ -1,4 +1,4 @@
-"""Order placement, management, and preview tools for the Schwab MCP server."""
+"""Order placement, management, and preview tools for the Schwab MCP Plus server."""
 
 import logging
 import math
