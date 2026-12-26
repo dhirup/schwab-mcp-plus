@@ -23,6 +23,7 @@ from .base import (
     compute_window,
     ensure_columns,
     fetch_price_frame,
+    history_details,
     normalize_interval,
 )
 
@@ -110,6 +111,8 @@ async def historical_volatility(
     """
     if period <= 1:
         raise ValueError("period must be greater than 1")
+    if bars is not None and (type(bars) is not int or bars <= 0):
+        raise ValueError("bars must be a positive integer")
     if annualize_factor is not None and (type(annualize_factor) is not int or annualize_factor <= 0):
         raise ValueError("annualize_factor must be positive and an integer")
 
@@ -146,6 +149,8 @@ async def historical_volatility(
         end=end,
         bars=window,
         extended_hours=False if bar_minutes is not None else None,
+        minimum_bars=required_points,
+        required_columns=("high", "low") if method_key == "parkinson" else ("close",),
     )
 
     if frame.empty:
@@ -221,6 +226,7 @@ async def historical_volatility(
         "min_vol": _round(float(scaled.min())),
         "max_vol": _round(float(scaled.max())),
         "mean_vol": _round(float(scaled.mean())),
+        "history": history_details(metadata),
     }
 
 
@@ -266,6 +272,8 @@ async def expected_move(
             symbol,
             interval=interval,
             bars=1,
+            minimum_bars=1,
+            required_columns=("close",),
         )
 
         if frame.empty or "close" not in frame.columns:
@@ -321,6 +329,7 @@ async def expected_move(
                 "start": metadata["start"],
                 "end": metadata["end"],
                 "candles": metadata["candles_returned"],
+                "history": history_details(metadata),
             }
         )
     else:
