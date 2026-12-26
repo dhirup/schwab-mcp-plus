@@ -1,14 +1,17 @@
 # Schwab MCP Plus
 
-**Schwab MCP Plus** connects your Schwab account to MCP clients for market data, account status, and optional approval-gated trading. It is a fork of [jkoelker/schwab-mcp](https://github.com/jkoelker/schwab-mcp).
+> Beyond the Schwab API — a powerful, easy-to-deploy financial analytics and brokerage MCP server for AI applications like Claude, ChatGPT, etc
+
+**Schwab MCP Plus** is an easy-to-use Schwab MCP server for portfolio and market analytics, with optional approval-gated trading. It builds on [jkoelker/schwab-mcp](https://github.com/jkoelker/schwab-mcp) as a fork with advanced technical analysis, options analytics, browser-based management, simplified Docker deployment, and secure LLM integration.
 
 ## Features
 
-*   **Market Data**: Real-time quotes, price history, option chains, and market movers.
-*   **Account Management**: View balances, positions, and transactions.
-*   **Trading**: comprehensive support for equities and options, including complex strategies (OCO, Bracket).
-*   **Safety First**: Critical actions (like trading) are gated behind a **Discord approval workflow** by default.
-*   **LLM Integration**: Designed specifically for Agentic AI workflows.
+- **Market and portfolio analytics** cover real-time quotes, price history, market movers, account balances, positions, and transactions.
+- **Advanced technical analysis and options analytics** include indicators such as SMA and RSI, plus standard and advanced option chains.
+- **Browser-based management** lets you handle Schwab sign-in, manage the MCP server, and view logs from the control panel.
+- **Simplified Docker deployment** uses Docker Compose to run the server and control panel.
+- **Secure LLM integration** supports optional remote connections through OpenAI Secure MCP Tunnel for ChatGPT and HTTPS via ngrok for Claude.
+- **Approval-gated trading** supports equity and options orders, including OCO and bracket strategies, with Discord or Signal approvals.
 
 ## Quick Start
 
