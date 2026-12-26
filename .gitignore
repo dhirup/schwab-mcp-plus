@@ -74,3 +74,5 @@ mutants/
 
 # deepwork scratch (agent progress files)
 .slim/deepwork/
+
+/.codex-local/
