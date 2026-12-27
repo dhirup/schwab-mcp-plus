@@ -33,8 +33,8 @@ uv tool install 'schwab-mcp-plus[ta] @ git+https://github.com/dhirup/schwab-mcp-
 pip install 'schwab-mcp-plus[ta] @ git+https://github.com/dhirup/schwab-mcp-plus.git'
 ```
 
-The `ta` extra installs pandas and pandas-ta-classic for the technical-analysis
-tools (SMA, RSI, ...). Without it those tools are skipped at startup with a
+The `ta` extra installs pandas, pandas-ta-classic, and exchange-calendars for
+the technical-analysis tools (SMA, RSI, ...). Without it those tools are skipped at startup with a
 warning; pass `--no-technical-tools` to run without them deliberately. Add the
 `signal` extra (`schwab-mcp-plus[ta,signal]`) for Signal approvals.
 
@@ -195,6 +195,22 @@ Eastern on the session date or Friday, respectively. Explicit `start` and
 `end` ranges use the provider's candles within those bounds and can include a
 forming bar. The response identifies which candle policy was applied.
 
+Regular-session intraday VWAP and historical volatility use the bundled XNYS
+calendar as the US equity session policy. The calendar supplies Eastern session
+times, early closes, and holidays, without a market-hours request for each bar.
+If the calendar is unavailable or cannot cover the requested dates, these tools
+return an error. The calendar models exchange-wide sessions and cannot identify
+symbol-specific trading halts or unscheduled changes absent from its data.
+
+Schwab timestamps identify the bar open. For these regular-session tools, an
+explicit range includes start and end bar labels, and a bar must have completed
+by the current time and fit inside the session. A bar opening at the exchange
+close is excluded. Automatic requests also require completion by their as-of
+time. Date-bounded minute requests omit Schwab's `period` field. If Schwab
+rejects an automatic range, the fetcher tries a shorter range when needed or
+keeps the best eligible sample it already received, within the same four-request
+limit. An explicitly rejected range produces an actionable error.
+
 `history` reports minimum, target, and usable candles, fetch attempts, and
 requested and returned points where applicable. If the calculation is still
 possible but falls short of the warm-up or output target, it returns a warning.
@@ -212,12 +228,15 @@ supplied bars and can cross session boundaries. Zero-volume bars occupy their
 place in the window with zero weight. A rolling window produces no value if it
 is incomplete, contains an invalid bar, or has zero total volume.
 
-Intraday calls use US equity regular hours, 9:30 a.m. to 4 p.m. Eastern, and
-request candles without extended hours. Omitting `length` on an intraday call
+Intraday calls use XNYS regular hours and request candles without extended
+hours. Omitting `length` on an intraday call
 resets VWAP at each regular session open. The server budgets full-session
 history for automatic lookbacks. Each session result has `complete_from_open`
 to flag whether all expected bars from the open through that result were
 available and valid. Partial results use available bars and carry a warning.
+`history.latest_session` compares the usable count to the actual expected bar
+count in the requested window of the latest scheduled session. A complete early
+close needs only that shortened session's bars.
 On daily and weekly intervals without `length`, each candle's HLC3 is returned
 as a per-bar value. Intraday timestamps remain in UTC, and the response
 identifies the calculation mode, anchor, session, and price and volume basis.

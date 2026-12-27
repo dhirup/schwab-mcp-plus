@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 from conftest import run
 from mcp.server.mcpserver import MCPServer
+from schwab.client import AsyncClient
 
 from schwab_mcp.context import SchwabContext
 from schwab_mcp.tools.technical import (
@@ -18,6 +19,7 @@ from schwab_mcp.tools.technical import (
     trend,
     volatility,
 )
+from schwab_mcp.tools.technical._sessions import session_windows
 
 
 def run_tool(coro) -> dict[str, Any]:
@@ -391,7 +393,12 @@ def test_session_vwap_resets_at_eastern_open_across_daylight_saving(
     async def fake_fetch(ctx: SchwabContext, symbol: str, **kwargs: Any) -> tuple[pd.DataFrame, dict[str, Any]]:
         assert kwargs["extended_hours"] is False
         assert kwargs["bars"] == 78 + 4 - 1
-        return frame, metadata
+        windows = session_windows(
+            datetime.datetime.fromisoformat("2024-03-08T14:30:00+00:00"),
+            datetime.datetime.fromisoformat("2024-03-11T13:35:00+00:00"),
+            datetime.timedelta(minutes=5),
+        )
+        return frame.iloc[[0, 1, 4, 5]], {**metadata, "session_windows": windows}
 
     monkeypatch.setattr(overlays, "fetch_price_frame", fake_fetch)
     result = run_tool(overlays.vwap(dummy_ctx, "HOOD", interval="5m", points=4))
@@ -411,6 +418,11 @@ def test_session_vwap_reports_missing_open_and_gaps(monkeypatch: pytest.MonkeyPa
         [10, 30, 50],
         [1, 3, 2],
         "5m",
+    )
+    metadata["session_windows"] = session_windows(
+        datetime.datetime.fromisoformat("2024-03-11T13:30:00+00:00"),
+        datetime.datetime.fromisoformat("2024-03-12T13:35:00+00:00"),
+        datetime.timedelta(minutes=5),
     )
     _patch_price_frame(monkeypatch, overlays, frame, metadata)
     result = run_tool(overlays.vwap(dummy_ctx, "HOOD", interval="5m"))
@@ -720,7 +732,10 @@ def test_historical_volatility_scales_intraday_and_excludes_gaps(monkeypatch: py
     ]
     fetcher = object()
     ctx = cast(
-        SchwabContext, SimpleNamespace(price_history=SimpleNamespace(get_price_history_every_five_minutes=fetcher))
+        SchwabContext,
+        SimpleNamespace(
+            price_history=SimpleNamespace(get_price_history=fetcher, PriceHistory=AsyncClient.PriceHistory)
+        ),
     )
 
     async def fake_call(func: Any, symbol: str, **kwargs: Any) -> dict[str, Any]:
@@ -750,17 +765,6 @@ def test_historical_volatility_scales_intraday_and_excludes_gaps(monkeypatch: py
     assert result["percentile_reference"]["lookback"] == 390
     assert result["percentile_reference"]["observations"] == 1
     assert "1 of 390" in result["percentile_reference"]["warning"]
-
-
-def test_historical_volatility_rejects_out_of_session_intraday_bars(
-    monkeypatch: pytest.MonkeyPatch, dummy_ctx: SchwabContext
-) -> None:
-    index = pd.date_range("2024-03-11 13:25", periods=3, freq="5min", tz="UTC")
-    frame = pd.DataFrame({"close": [100, 101, 99]}, index=index)
-    _patch_price_frame(monkeypatch, volatility, frame, {})
-
-    with pytest.raises(ValueError, match="regular-session candles"):
-        run(volatility.historical_volatility(dummy_ctx, "HOOD", period=2, interval="5m"))
 
 
 @pytest.mark.parametrize(

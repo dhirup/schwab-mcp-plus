@@ -1,6 +1,6 @@
 [project]
 name = "schwab-mcp-plus"
-version = "0.9.6"
+version = "0.9.7"
 description = "Schwab Model Context Protocol (MCP) for the Schwab API"
 readme = "README.md"
 authors = [
@@ -29,6 +29,7 @@ dependencies = [
 signal = ["websockets>=14.0"]
 # Technical-analysis tools (sma, rsi, ...). Without it they are skipped at startup.
 ta = [
+    "exchange-calendars>=4.13,<5",
     "pandas>=2.2.2",
     "pandas-ta-classic>=0.3.36",
 ]
@@ -60,6 +61,7 @@ dev = [
     "vulture>=2.14",
 ]
 ta = [
+    "exchange-calendars>=4.13,<5",
     "pandas>=2.2.2",
     "pandas-ta-classic>=0.3.36",
 ]

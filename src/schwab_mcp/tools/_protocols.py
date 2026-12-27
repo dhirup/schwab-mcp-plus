@@ -14,6 +14,7 @@ class PriceHistoryNamespace(Protocol):
     PeriodType: EnumLookup
     Period: EnumLookup
     FrequencyType: EnumLookup
+    Frequency: EnumLookup
 
 
 class PriceHistoryClient(Protocol):

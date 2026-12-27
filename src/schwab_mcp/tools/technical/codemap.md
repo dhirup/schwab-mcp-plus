@@ -21,6 +21,9 @@ move helpers.
 - `base.py` provides the shared indicator pipeline: interval normalization,
   Schwab price-history fetches, candle-to-DataFrame conversion, required-column
   validation, warm-up window sizing, and JSON serialization.
+- `_sessions.py` uses a cached XNYS schedule for regular-session intraday
+  candles. It resolves exchange-local dates, filters start-stamped bars to
+  completed exchange windows, and provides expected counts for VWAP coverage.
 - A private indicator pipeline shared by the typed
   `compute_series_indicator()` and `compute_frame_indicator()` wrappers reduces
   repeated logic for pandas-ta indicators, enforcing Series/DataFrame
@@ -64,7 +67,10 @@ move helpers.
    `call()`, converts the returned `candles` list into a time-indexed OHLCV
    DataFrame, and counts usable indicator inputs. Automatic ranges widen within
    per-interval caps and discard forming candles. Explicit ranges are fetched
-   once and bounded to the caller's dates.
+   once and bounded to the caller's dates. Regular-session minute requests use
+   the SDK's date-bounded endpoint without a period. The fetcher filters using
+   `_sessions.py` before counting usable bars and can narrow a rejected
+   automatic range or retain the best sample it already received.
 5. The indicator function computes one or more pandas Series, incomplete rows
    are dropped, and `series_to_json()`/`frame_to_json()` returns only recent rows
    (default up to three, controlled by `points`) with ISO UTC timestamps and

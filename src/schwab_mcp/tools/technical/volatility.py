@@ -68,18 +68,6 @@ def _round(value: float, digits: int = 2) -> float:
     return float(round(value, digits))
 
 
-def _regular_session_index(index: pd.Index, bar_minutes: int) -> pd.DatetimeIndex:
-    if not isinstance(index, pd.DatetimeIndex) or index.tz is None or index.hasnans or not index.is_unique:
-        raise ValueError("Intraday volatility requires unique, timezone-aware candle timestamps.")
-
-    eastern = index.tz_convert("America/New_York").to_series().dt
-    minutes = eastern.hour * 60 + eastern.minute
-    if ((eastern.dayofweek >= 5) | (minutes < _REGULAR_OPEN) | (minutes + bar_minutes > _REGULAR_CLOSE)).any():
-        raise ValueError("Intraday volatility requires US equity regular-session candles (09:30–16:00 Eastern).")
-
-    return index
-
-
 def _validate_prices(prices: pd.Series | pd.DataFrame) -> None:
     values = prices.to_numpy(dtype=float, na_value=np.nan)
     if not np.isfinite(values).all() or (values <= 0).any():
@@ -179,8 +167,6 @@ async def historical_volatility(
     if frame.empty:
         raise ValueError("Price history request returned no data.")
 
-    intraday_index = _regular_session_index(frame.index, bar_minutes) if bar_minutes is not None else None
-
     if method_key == "parkinson":
         ensure_columns(frame, ("high", "low"))
         working = frame[["high", "low"]]
@@ -204,8 +190,8 @@ async def historical_volatility(
 
         returns = np.log(closes / closes.shift(1)) if method_key == "log_returns" else closes.pct_change()
 
-        if intraday_index is not None and bar_minutes is not None:
-            consecutive = intraday_index.to_series().diff().eq(pd.Timedelta(minutes=bar_minutes))
+        if bar_minutes is not None:
+            consecutive = frame.index.to_series().diff().eq(pd.Timedelta(minutes=bar_minutes))
             returns = returns.loc[consecutive]
         returns = returns.dropna()
         if not np.isfinite(returns.to_numpy()).all():

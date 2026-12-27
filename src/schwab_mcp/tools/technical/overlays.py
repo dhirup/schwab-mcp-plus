@@ -12,6 +12,7 @@ from schwab_mcp.context import SchwabContext
 from schwab_mcp.tools._registration import register_tool
 from schwab_mcp.tools.utils import JSONType
 
+from ._sessions import EASTERN, SessionWindow
 from .base import (
     EndTime,
     Interval,
@@ -38,9 +39,7 @@ __all__ = ["register"]
 
 _PIVOT_METHODS = ("standard", "fibonacci", "camarilla", "woodie", "demark")
 _VWAP_COLUMNS = ("high", "low", "close", "volume")
-_SESSION_TZ = "America/New_York"
-_SESSION_OPEN = 9 * 60 + 30
-_SESSION_CLOSE = 16 * 60
+_NOMINAL_SESSION_MINUTES = 390
 
 
 def _compute_pivot_points(frame: pd.DataFrame, *, method: str, lookback: int | None) -> pd.DataFrame:
@@ -120,7 +119,7 @@ async def vwap(
 ) -> JSONType:
     """Compute HLC3 volume-weighted prices from Schwab candles.
 
-    Intraday values use US equity regular hours (09:30–16:00 Eastern).
+    Intraday values use the XNYS regular-session calendar, including early closes.
     Rolling windows can cross sessions. Default intraday VWAP resets at the
     session open and reports when the available candles leave it incomplete.
     """
@@ -137,7 +136,7 @@ async def vwap(
         mode = "session"
         # Budget a full session before the requested points so the first
         # output can usually be calculated from the actual session open.
-        bars = (_SESSION_CLOSE - _SESSION_OPEN) // bar_minutes + limit - 1
+        bars = _NOMINAL_SESSION_MINUTES // bar_minutes + limit - 1
     else:
         mode = "bar"
         bars = limit
@@ -153,18 +152,6 @@ async def vwap(
         minimum_bars=length or 1,
         preserve_empty_candles=True,
     )
-
-    session_dates = open_bar = None
-    if bar_minutes is not None:
-        if not isinstance(frame.index, pd.DatetimeIndex) or frame.index.tz is None:
-            raise ValueError("Intraday VWAP requires timezone-aware candle timestamps.")
-        eastern = frame.index.tz_convert(_SESSION_TZ)
-        clock = eastern.to_series(index=frame.index).dt
-        minutes = clock.hour * 60 + clock.minute
-        regular = (clock.dayofweek < 5) & (minutes >= _SESSION_OPEN) & (minutes + bar_minutes <= _SESSION_CLOSE)
-        frame = frame.loc[regular]
-        session_dates = clock.date.loc[regular]
-        open_bar = minutes.loc[regular].eq(_SESSION_OPEN) & clock.second.loc[regular].eq(0)
 
     if frame.empty:
         raise ValueError("No price history is available for the requested VWAP session or interval.")
@@ -185,13 +172,20 @@ async def vwap(
     weighted = typical.mul(volume)
 
     complete = None
+    windows: list[SessionWindow] = metadata.get("session_windows", [])
     if length is not None:
         weight_sum = cast(pd.Series, volume.rolling(length, min_periods=length).sum())
         price_sum = cast(pd.Series, weighted.rolling(length, min_periods=length).sum())
-    elif session_dates is not None and open_bar is not None and bar_minutes is not None:
+    elif bar_minutes is not None:
+        if not windows:
+            raise ValueError("Cannot determine the regular-session open for VWAP.")
+        times = frame.index.to_series()
+        session_dates = times.dt.tz_convert(EASTERN).dt.date
+        opens = {window.opened.astimezone(EASTERN).date(): window.opened for window in windows}
+        open_bar = times.eq(session_dates.map(opens))
         weight_sum = cast(pd.Series, volume.groupby(session_dates).cumsum())
         price_sum = cast(pd.Series, weighted.groupby(session_dates).cumsum())
-        adjacent = frame.index.to_series().diff().eq(pd.Timedelta(minutes=bar_minutes))
+        adjacent = times.diff().eq(pd.Timedelta(minutes=bar_minutes))
         from_open = adjacent.where(session_dates.duplicated(), open_bar) & valid
         complete = from_open.groupby(session_dates).cummin()
     else:
@@ -203,13 +197,29 @@ async def vwap(
     if not values:
         raise ValueError("Not enough valid price history to compute VWAP with positive volume in its window.")
 
-    history = history_details({**metadata, "usable_bars": int(valid.sum())}, points=limit, returned=len(values))
+    history_metadata = {**metadata, "usable_bars": int(valid.sum())}
+    if mode == "session":
+        # The automatic fetch budget is not a session warm-up requirement.
+        history_metadata["bars_requested"] = None
+    history = history_details(history_metadata, points=limit, returned=len(values))
     if complete is not None:
         for row in values:
             row["complete_from_open"] = bool(complete.loc[pd.Timestamp(row["timestamp"])])
         if any(not row["complete_from_open"] for row in values):
             history.setdefault("warnings", []).append(
                 "Session VWAP includes partial values due to missing or invalid bars since the regular open."
+            )
+        latest = windows[-1]
+        observed = int(valid.loc[latest.first_bar : latest.last_bar].sum())
+        history["latest_session"] = {
+            "open": latest.opened.isoformat(),
+            "close": latest.closed.isoformat(),
+            "expected_bars": latest.expected_bars,
+            "usable_bars": observed,
+        }
+        if observed < latest.expected_bars:
+            history.setdefault("warnings", []).append(
+                f"Latest regular session has {observed} of {latest.expected_bars} expected candles in the requested window."
             )
 
     return {
@@ -219,7 +229,7 @@ async def vwap(
         "mode": mode,
         "anchor": "session_open" if mode == "session" else None,
         "session": "us_equity_regular" if bar_minutes is not None else "provider_bars",
-        "session_timezone": _SESSION_TZ if bar_minutes is not None else None,
+        "session_timezone": EASTERN.key if bar_minutes is not None else None,
         "price_basis": "hlc3",
         "volume_basis": "bar_volume",
         "start": metadata["start"],

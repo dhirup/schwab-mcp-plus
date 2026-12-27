@@ -107,3 +107,5 @@ compact defaults with `verbose=True` escape hatches where response size matters.
 - `technical/` is an optional child package registered by this folder's
   aggregator; it reuses `ctx.price_history` and `call()` to compute derived
   indicators from Schwab candle data when `pandas_ta_classic` is installed.
+  Regular-session VWAP and volatility also use the optional XNYS calendar
+  dependency to validate intraday bars before computing values.
