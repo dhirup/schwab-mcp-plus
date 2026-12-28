@@ -219,6 +219,22 @@ budget extra observations to reduce sensitivity to their starting values. The
 targets use six periods for EMA, five times the combined slow and signal lookback for
 MACD, and longer budgets for Wilder-smoothed RSI, ATR, and ADX. These are
 warm-up heuristics and retain the indicator library's seed conventions.
+For comparisons of recursive indicators such as ATR, pass an earlier `start`
+and the same `end` to allow more warm-up candles before the comparison date.
+Use the same interval and completed candles in both tools.
+
+### Pivot Points
+
+Use `pivot_points` with `method="thinkorswim"` and `interval="1d"` to use
+Thinkorswim's daily third-level formulas. `R3` and `S3` extend `R2` and `S2`
+by one more full prior-session range. The pivot and the first two levels
+use the standard formulas. Leave `lookback` unset or pass `1` to use one
+prior session.
+
+Each row uses the previous candle's high, low, and close. For a comparison
+during today's session, use an explicit range that covers both today's
+candle and the prior session. Today's candle labels the output row, and its
+prices do not enter today's pivot calculation.
 
 ### Volume-Weighted Average Price (VWAP)
 
@@ -248,10 +264,12 @@ has not been verified.
 
 ### Historical Volatility
 
-`historical_volatility` estimates volatility per bar with the close-to-close,
-log-return, or Parkinson method, then uses square-root-of-time scaling for the
-reported horizons. All volatility values, including `bar_vol` and the annualized
-min, max, and mean, are in percentage points. `period` counts bar observations.
+`historical_volatility` uses simple returns by default (`method="close_to_close"`).
+For log returns, pass `method="log_returns"`. Both methods use the sample
+standard deviation of `period` returns, which requires at least `period + 1`
+closing prices. `method="parkinson"` uses each bar's high and low. The tool
+uses square-root-of-time scaling for the reported horizons. Volatility values,
+including `bar_vol` and the annualized min, max, and mean, are in percentage points.
 
 Daily bars use 5 sessions per week, 21 per month, and 252 per year. Weekly bars
 use 52 bars per year and 5 trading days per bar for the daily and monthly
@@ -267,21 +285,27 @@ still use the interval's session convention. These horizons are approximations
 based on historical data.
 
 `percentile_lookback` sets a separate reference window for the realized
-volatility percentile and the annualized min, max, and mean. It counts valid
+volatility percentile, range rank, and annualized min, max, and mean. It counts valid
 rolling volatility estimates, including the latest one. The default is 252
 estimates for daily bars, 52 for weekly bars, and five nominal regular sessions
 of bars for intraday data (390 estimates for 5-minute bars). Those are observation
-counts, so gaps can make the reference span more calendar time. The rank is the
-percentage of reference values strictly below the latest estimate. Ties,
-including the latest estimate itself, count in the sample size only.
+counts, so gaps can make the reference span more calendar time.
+
+- `hv_percentile` is the percentage of reference values strictly below the
+  latest estimate. Ties count only in the sample size. `percentile_rank` is
+  the original field for this same value.
+- `hv_rank` is the latest estimate's position between the reference minimum
+  and maximum, scaled from 0 to 100. Both measures use unrounded values.
+  A flat reference, including a one-observation sample, leaves `hv_rank`
+  undefined. MCP output omits the field and reports the reason in
+  `percentile_reference.hv_rank_unavailable_reason`.
 
 The server budgets additional history for the reference when fetching an
 automatic range. An explicit `start` keeps the requested range fixed, and an
 explicit `bars` sets the automatic candle target. `percentile_reference`
 reports the requested and actual observation counts, the timestamps of the
-first and last estimates used, and a warning if the sample is short. This rank
-describes historical price variation. An implied-volatility rank would require
-a separate history of options-implied volatility.
+first and last estimates used, the two formulas, and a warning if the sample
+is short. Both metrics describe historical price variation.
 
 ### Options Expected Move
 

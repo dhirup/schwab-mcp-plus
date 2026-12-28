@@ -83,7 +83,7 @@ async def historical_volatility(
     end: EndTime = None,
     bars: Annotated[
         int | None,
-        "Optional automatic candle target. A smaller target can leave the percentile reference incomplete.",
+        "Optional automatic candle target. A smaller target can leave the volatility reference incomplete.",
     ] = None,
     annualize_factor: Annotated[
         int | None,
@@ -96,7 +96,7 @@ async def historical_volatility(
     ] = "close_to_close",
     percentile_lookback: Annotated[
         int | None,
-        "Recent realized-volatility observations used for rank and historical min/max/mean, including the latest. "
+        "Recent realized-volatility observations used for percentile, rank and min/max/mean, including the latest. "
         "Defaults to 252 daily observations, 52 weekly observations, or five nominal regular sessions of intraday bars.",
     ] = None,
 ) -> JSONType:
@@ -105,7 +105,9 @@ async def historical_volatility(
     Values are percentage points. Intraday estimates use regular-session bars
     and exclude returns across gaps. The horizons are historical approximations.
     The percentile is the share of the reference sample strictly below the
-    latest realized volatility. The reference includes the latest observation.
+    latest realized volatility. Rank is the latest observation's position
+    between the sample minimum and maximum. Both include the latest observation
+    in the reference sample.
     """
     if period <= 1:
         raise ValueError("period must be greater than 1")
@@ -212,17 +214,26 @@ async def historical_volatility(
     reference = vol_series.tail(lookback)
     scaled = reference * math.sqrt(effective_factor) * 100.0
 
-    # Scaling every observation by the same positive factor preserves its rank.
-    percentile_rank = _compute_percentile(reference, bar_vol)
+    # Use unrounded per-bar values so annualization and display precision do not affect either measure.
+    hv_percentile = _round(_compute_percentile(reference, bar_vol), 1)
+    reference_min = float(reference.min())
+    reference_range = float(reference.max()) - reference_min
+    hv_rank = _round((bar_vol - reference_min) / reference_range * 100.0, 1) if reference_range > 0 else None
     observed = len(reference)
     reference_start, reference_end = reference.index[0], reference.index[-1]
-    reference_details = {
+    reference_details: dict[str, JSONType] = {
         "kind": "realized_volatility",
         "lookback": lookback,
         "observations": observed,
         "start": reference_start.isoformat() if isinstance(reference_start, _dt.datetime) else None,
         "end": reference_end.isoformat() if isinstance(reference_end, _dt.datetime) else None,
+        "definitions": {
+            "hv_percentile": "100 × count(reference < latest) / count(reference)",
+            "hv_rank": "100 × (latest - min(reference)) / (max(reference) - min(reference))",
+        },
     }
+    if hv_rank is None:
+        reference_details["hv_rank_unavailable_reason"] = "All volatility observations in the reference are equal."
     if observed < lookback:
         reference_details["warning"] = f"Percentile reference is incomplete: {observed} of {lookback} observations."
 
@@ -242,7 +253,9 @@ async def historical_volatility(
         "weekly_vol": _round(bar_vol_pct * math.sqrt(_WEEK_DAYS * bars_per_day)),
         "monthly_vol": _round(bar_vol_pct * math.sqrt(_MONTH_DAYS * bars_per_day)),
         "annualized_vol": _round(annualized_vol_pct),
-        "percentile_rank": _round(percentile_rank, 1),
+        "percentile_rank": hv_percentile,
+        "hv_percentile": hv_percentile,
+        "hv_rank": hv_rank,
         "percentile_reference": reference_details,
         "regime": _volatility_regime(annualized_vol_pct),
         "min_vol": _round(float(scaled.min())),

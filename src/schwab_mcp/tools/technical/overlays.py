@@ -37,7 +37,7 @@ __all__ = ["register"]
 # (confirmed empty on 0.3.59 — no top-level function, no submodule), so the
 # indicator is computed directly below instead.
 
-_PIVOT_METHODS = ("standard", "fibonacci", "camarilla", "woodie", "demark")
+_PIVOT_METHODS = ("standard", "fibonacci", "camarilla", "woodie", "demark", "thinkorswim")
 _VWAP_COLUMNS = ("high", "low", "close", "volume")
 _NOMINAL_SESSION_MINUTES = 390
 
@@ -56,15 +56,19 @@ def _compute_pivot_points(frame: pd.DataFrame, *, method: str, lookback: int | N
 
     result = pd.DataFrame(index=frame.index)
 
-    if method == "standard":
+    if method in ("standard", "thinkorswim"):
         pp = (high + low + close) / 3
         result["PP"] = pp
         result["R1"] = 2 * pp - low
         result["S1"] = 2 * pp - high
         result["R2"] = pp + diff
         result["S2"] = pp - diff
-        result["R3"] = high + 2 * (pp - low)
-        result["S3"] = low - 2 * (high - pp)
+        if method == "thinkorswim":
+            result["R3"] = pp + 2 * diff
+            result["S3"] = pp - 2 * diff
+        else:
+            result["R3"] = high + 2 * (pp - low)
+            result["S3"] = low - 2 * (high - pp)
     elif method == "fibonacci":
         pp = (high + low + close) / 3
         result["PP"] = pp
@@ -245,7 +249,7 @@ async def pivot_points(
     symbol: Symbol,
     method: Annotated[
         str,
-        "Pivot calculation method (standard, fibonacci, camarilla, woodie, demark).",
+        "Pivot method: standard, fibonacci, camarilla, woodie, demark, or thinkorswim (daily, one prior bar).",
     ] = "standard",
     lookback: Annotated[int | None, "Number of prior periods to consider"] = None,
     interval: Interval = "1d",
@@ -256,6 +260,8 @@ async def pivot_points(
     """Compute pivot point support and resistance levels."""
     if lookback is not None and lookback <= 0:
         raise ValueError("lookback must be positive when provided")
+    if method.lower() == "thinkorswim" and (normalize_interval(interval) != "1d" or lookback not in (None, 1)):
+        raise ValueError("The thinkorswim pivot method requires interval='1d' and a lookback of one prior bar.")
 
     minimum_bars = (lookback or 1) + 1
     columns = ("high", "low", "close", "open") if method.lower() == "demark" else ("high", "low", "close")

@@ -32,8 +32,9 @@ move helpers.
   parameters).
 - Not every calculation is delegated to pandas-ta: pivot points are implemented
   directly because the pinned `pandas_ta_classic` versions do not expose a
-  compatible pivot-point function. Volatility tools use pandas/numpy math for
-  domain-specific statistics and compact summaries.
+  compatible pivot-point function. The optional `thinkorswim` daily pivot method
+  applies the full prior-range extension to the third levels. Volatility tools
+  use pandas/numpy math for domain-specific statistics and compact summaries.
 - `vwap()` uses HLC3 and bar volume directly. `length` selects rolling VWAP
   over supplied bars, including zero-volume positions. Default intraday VWAP
   uses Eastern regular sessions and reports whether each value includes a
@@ -43,9 +44,9 @@ move helpers.
   Its intraday fetch opts out of extended hours through `fetch_price_frame()`;
   return-based methods use only consecutive regular-session bars. The response
   includes the per-bar estimate, session convention, and effective annualization.
-  A separate lookback budgets history for the realized-volatility percentile
-  and annualized summary statistics. It reports the actual reference sample and
-  flags shortfalls.
+  A separate lookback budgets history for the realized-volatility percentile,
+  range rank, and annualized summary statistics. It reports the actual reference
+  sample and flags shortfalls and undefined range ranks.
 - `expected_move()` filters the option chain to an exact expiration when one is
   requested, selects a compatible same-strike pair with usable premiums, and
   discloses the selected contracts, premium sources, and available quote times.

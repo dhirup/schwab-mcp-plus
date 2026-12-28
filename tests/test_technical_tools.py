@@ -467,6 +467,14 @@ def test_pivot_points_rejects_unknown_method(monkeypatch, dummy_ctx, ohlcv_data)
         run(overlays.pivot_points(dummy_ctx, "HOOD", method="bogus"))
 
 
+@pytest.mark.parametrize("interval, lookback", [("1w", None), ("5m", None), ("1d", 2)])
+def test_thinkorswim_pivots_require_daily_single_bar(
+    dummy_ctx: SchwabContext, interval: str, lookback: int | None
+) -> None:
+    with pytest.raises(ValueError, match="requires interval='1d' and a lookback of one prior bar"):
+        run(overlays.pivot_points(dummy_ctx, "SPY", method="thinkorswim", interval=interval, lookback=lookback))
+
+
 def test_pivot_points_demark_requires_open_column(monkeypatch, dummy_ctx, ohlcv_data):
     frame, metadata = ohlcv_data
     frame = frame.drop(columns=["open"])
@@ -658,12 +666,15 @@ def test_historical_volatility_scales_weekly_bars(
     assert result["percentile_reference"]["lookback"] == 52
 
 
+@pytest.mark.parametrize(
+    "short_lookback, short_start", [(1, "2024-01-11T00:00:00+00:00"), (2, "2024-01-10T00:00:00+00:00")]
+)
 def test_historical_volatility_reference_window_controls_rank_and_summary(
-    monkeypatch: pytest.MonkeyPatch, dummy_ctx: SchwabContext
+    monkeypatch: pytest.MonkeyPatch, dummy_ctx: SchwabContext, short_lookback: int, short_start: str
 ) -> None:
-    # The two-return estimates in units of 1/sqrt(2) are 3, 3, 0, 0, 1, 1.
+    # The two-return estimates in units of 1/sqrt(2) are 4, 4, 0, 0, 1, 1.
     index = pd.date_range("2024-01-02", periods=8, freq="B", tz="UTC")
-    frame = pd.DataFrame({"close": [100, 100, 400, 400, 400, 400, 800, 800]}, index=index)
+    frame = pd.DataFrame({"close": [100, 100, 500, 500, 500, 500, 1000, 1000]}, index=index)
     metadata = {"symbol": "HOOD", "interval": "1d", "start": None, "end": None, "candles_returned": len(frame)}
     _patch_price_frame(monkeypatch, volatility, frame, metadata)
 
@@ -671,17 +682,23 @@ def test_historical_volatility_reference_window_controls_rank_and_summary(
         volatility.historical_volatility(dummy_ctx, "HOOD", period=2, percentile_lookback=6, annualize_factor=1)
     )
     short = run_tool(
-        volatility.historical_volatility(dummy_ctx, "HOOD", period=2, percentile_lookback=2, annualize_factor=1)
+        volatility.historical_volatility(
+            dummy_ctx, "HOOD", period=2, percentile_lookback=short_lookback, annualize_factor=1
+        )
     )
 
     latest_pct = 100 / math.sqrt(2)
     assert long["period"] == short["period"] == 2
     assert long["daily_vol"] == short["daily_vol"] == round(latest_pct, 2)
     assert long["percentile_rank"] == 33.3  # Two estimates below the latest, including neither tie.
-    assert short["percentile_rank"] == 0.0  # Latest and one equal prior estimate.
+    assert short["percentile_rank"] == 0.0  # All observations equal the latest.
+    assert long["hv_percentile"] == long["percentile_rank"]
+    assert short["hv_percentile"] == short["percentile_rank"]
+    assert long["hv_rank"] == 25.0
+    assert short["hv_rank"] is None
     assert long["min_vol"] == 0.0
-    assert long["max_vol"] == round(3 * latest_pct, 2)
-    assert long["mean_vol"] == round(4 / 3 * latest_pct, 2)
+    assert long["max_vol"] == round(4 * latest_pct, 2)
+    assert long["mean_vol"] == round(5 / 3 * latest_pct, 2)
     assert short["min_vol"] == short["max_vol"] == short["mean_vol"] == round(latest_pct, 2)
     assert long["percentile_reference"] == {
         "kind": "realized_volatility",
@@ -689,8 +706,13 @@ def test_historical_volatility_reference_window_controls_rank_and_summary(
         "observations": 6,
         "start": "2024-01-04T00:00:00+00:00",
         "end": "2024-01-11T00:00:00+00:00",
+        "definitions": {
+            "hv_percentile": "100 × count(reference < latest) / count(reference)",
+            "hv_rank": "100 × (latest - min(reference)) / (max(reference) - min(reference))",
+        },
     }
-    assert short["percentile_reference"]["start"] == "2024-01-10T00:00:00+00:00"
+    assert short["percentile_reference"]["start"] == short_start
+    assert "equal" in short["percentile_reference"]["hv_rank_unavailable_reason"]
 
 
 def test_historical_volatility_reports_short_reference_with_explicit_history(
@@ -1812,6 +1834,47 @@ def test_historical_volatility_log_returns_method(monkeypatch, dummy_ctx, price_
     assert result["method"] == "log_returns"
     assert result["daily_vol"] > 0
     assert result["annualized_vol"] > 0
+
+
+@pytest.mark.parametrize(
+    "method, annualized, bar_vol",
+    [("close_to_close", 20.98, 1.321324), ("log_returns", 20.96, 1.320380)],
+)
+def test_historical_volatility_matches_spy_parity_fixture(
+    monkeypatch: pytest.MonkeyPatch, dummy_ctx: SchwabContext, method: str, annualized: float, bar_vol: float
+) -> None:
+    closes = [
+        716.70,
+        728.32,
+        732.92,
+        739.05,
+        738.86,
+        739.18,
+        728.08,
+        721.14,
+        724.36,
+        724.75,
+        703.50,
+        705.29,
+        697.43,
+        688.57,
+        696.15,
+        719.14,
+        727.39,
+        731.48,
+        728.70,
+        734.44,
+        740.23,
+    ]
+    index = pd.bdate_range(end="2026-12-24", periods=len(closes), tz="UTC")
+    frame = pd.DataFrame({"close": closes}, index=index)
+    metadata = {"symbol": "SPY", "interval": "1d", "start": None, "end": None, "candles_returned": len(frame)}
+    _patch_price_frame(monkeypatch, volatility, frame, metadata)
+
+    result = run_tool(volatility.historical_volatility(dummy_ctx, "SPY", method=method, percentile_lookback=1))
+
+    assert result["annualized_vol"] == annualized
+    assert result["bar_vol"] == bar_vol
 
 
 def test_historical_volatility_close_to_close_raises_on_insufficient_returns(monkeypatch, dummy_ctx, price_data):

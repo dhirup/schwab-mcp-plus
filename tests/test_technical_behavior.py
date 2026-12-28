@@ -290,6 +290,42 @@ def test_explicit_indicator_range_stays_fixed_and_reports_short_history() -> Non
     assert result["history"]["warnings"]
 
 
+@pytest.mark.parametrize("method, r3, s3", [("thinkorswim", 747.39, 730.59), ("standard", 745.91, 733.31)])
+def test_daily_pivots_use_prior_session_across_holiday_weekend(method: str, r3: float, s3: float) -> None:
+    prior = _candle("2026-12-24T05:00:00+00:00", 740.23)
+    prior.update(high=740.47, low=736.27)
+    next_session = "2026-12-28T05:00:00+00:00"
+    active = _candle(next_session, 738.00)
+    active.update(high=739.00, low=737.00)
+    client = _RangeHistoryClient([prior, active])
+
+    result = run(
+        overlays.pivot_points(
+            make_ctx(client),
+            "SPY",
+            method=method,
+            start="2026-12-24T00:00:00+00:00",
+            end="2026-12-28T18:00:00+00:00",
+            points=1,
+        )
+    )
+
+    assert isinstance(result, dict)
+    assert result["method"] == method
+    assert result["values"] == [
+        {
+            "timestamp": next_session,
+            "PP": 738.99,
+            "R1": 741.71,
+            "S1": 737.51,
+            "R2": 743.19,
+            "S2": 734.79,
+            "R3": r3,
+            "S3": s3,
+        }
+    ]
+
+
 @pytest.mark.parametrize("empty", [True, False])
 def test_indicator_stops_when_widening_adds_no_usable_bars(empty: bool) -> None:
     candles = [] if empty else [_candle(f"2025-07-0{day}T00:00:00+00:00", 100 + day) for day in (2, 3)]
