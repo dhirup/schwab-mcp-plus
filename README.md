@@ -180,6 +180,8 @@ bound target order.
 
 *(See full tool list in `src/schwab_mcp/tools/`)*
 
+[Technical analysis prompt guide](docs/technical-analysis-prompts.md) for ChatGPT and Claude, with examples, arguments, and defaults for each tool.
+
 ### Technical Indicator History
 
 When `start` is omitted, technical indicators size the lookback for both
