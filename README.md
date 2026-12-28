@@ -223,6 +223,16 @@ For comparisons of recursive indicators such as ATR, pass an earlier `start`
 and the same `end` to allow more warm-up candles before the comparison date.
 Use the same interval and completed candles in both tools.
 
+### Average Directional Index (ADX)
+
+`adx` defaults to Wilder's smoothing. Pass `average_type="simple"` for the
+simple moving average convention used by Thinkorswim's Simple setting. It
+averages true range and positive and negative directional movement over
+`length` bars to calculate `DMP` and `DMN`, then averages the directional index
+(DX) over `length` bars to calculate ADX. If both directional indicators are
+zero, DX is zero. A complete Simple ADX value requires at least `2 × length`
+candles. The response reports the selected `average_type`.
+
 ### Pivot Points
 
 Use `pivot_points` with `method="thinkorswim"` and `interval="1d"` to use

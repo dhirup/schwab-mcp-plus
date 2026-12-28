@@ -35,6 +35,9 @@ move helpers.
   compatible pivot-point function. The optional `thinkorswim` daily pivot method
   applies the full prior-range extension to the third levels. Volatility tools
   use pandas/numpy math for domain-specific statistics and compact summaries.
+- `adx()` uses the indicator library for Wilder's smoothing. Its `simple`
+  mode uses rolling simple averages for true range, directional movement, and
+  DX. The shared history pipeline budgets only the finite window for this mode.
 - `vwap()` uses HLC3 and bar volume directly. `length` selects rolling VWAP
   over supplied bars, including zero-volume positions. Default intraday VWAP
   uses Eastern regular sessions and reports whether each value includes a

@@ -180,6 +180,80 @@ class _RangeHistoryClient:
     get_price_history_every_week = _fetch
 
 
+@pytest.fixture
+def adx_candles() -> list[dict[str, Any]]:
+    candles = []
+    for day, (high, low, close) in enumerate(
+        [(11, 9, 10), (14, 12, 13), (13, 10, 11), (15, 12, 14), (14, 13, 13.5), (15, 12, 13)], start=1
+    ):
+        candle = _candle(f"2024-03-0{day}T00:00:00+00:00", close)
+        candle.update(high=high, low=low)
+        candles.append(candle)
+    return candles
+
+
+def test_simple_adx_averages_true_range_directional_movement_and_dx(adx_candles: list[dict[str, Any]]) -> None:
+    ctx = make_ctx(_RangeHistoryClient(adx_candles))
+    result = run(trend.adx(ctx, "SPY", length=2, start="2024-03-01", end="2024-03-06", average_type="simple"))
+
+    # The two-bar DX values are 20, 0, 100, 0. On day four, the two
+    # true ranges are 3 and 4, and the averaged directional moves are both 1.
+    assert isinstance(result, dict)
+    assert result["average_type"] == "simple"
+    assert result["values"] == [
+        {"timestamp": "2024-03-04T00:00:00+00:00", "ADX_2": 10.0, "DMP_2": 28.571429, "DMN_2": 28.571429},
+        {"timestamp": "2024-03-05T00:00:00+00:00", "ADX_2": 50.0, "DMP_2": 40.0, "DMN_2": 0.0},
+        {"timestamp": "2024-03-06T00:00:00+00:00", "ADX_2": 50.0, "DMP_2": 0.0, "DMN_2": 0.0},
+    ]
+
+
+def test_wilders_adx_remains_the_default(adx_candles: list[dict[str, Any]]) -> None:
+    ctx = make_ctx(_RangeHistoryClient(adx_candles))
+    default = run(trend.adx(ctx, "SPY", length=2, start="2024-03-01", end="2024-03-04", points=1))
+    explicit = run(
+        trend.adx(ctx, "SPY", length=2, start="2024-03-01", end="2024-03-04", points=1, average_type="wilders")
+    )
+
+    # Wilder's running totals on day four are 6.5 for true range and
+    # 2.75 and 1.0 for the directional moves. The first two DX values seed ADX.
+    assert default == explicit
+    assert isinstance(default, dict)
+    assert default["average_type"] == "wilders"
+    assert default["values"] == [
+        {"timestamp": "2024-03-04T00:00:00+00:00", "ADX_2": 30.47619, "DMP_2": 42.307692, "DMN_2": 15.384615}
+    ]
+
+
+@pytest.mark.parametrize("half_range", [0, 1])
+def test_simple_adx_returns_zero_without_directional_movement(half_range: int) -> None:
+    candles = [_candle(f"2024-03-{day}T05:00:00+00:00", 100) for day in range(11, 15)]
+    for candle in candles:
+        candle.update(high=100 + half_range, low=100 - half_range)
+
+    result = run(
+        trend.adx(
+            make_ctx(_RangeHistoryClient(candles)), "SPY", length=2, points=1, end="2024-03-15", average_type="simple"
+        )
+    )
+
+    assert isinstance(result, dict)
+    assert result["values"] == [{"timestamp": "2024-03-14T05:00:00+00:00", "ADX_2": 0.0, "DMP_2": 0.0, "DMN_2": 0.0}]
+    assert result["history"]["target_bars"] == 4
+
+
+def test_simple_adx_rejects_history_shorter_than_warmup(adx_candles: list[dict[str, Any]]) -> None:
+    ctx = make_ctx(_RangeHistoryClient(adx_candles))
+    with pytest.raises(ValueError, match="found 3 usable candles, need at least 4"):
+        run(trend.adx(ctx, "SPY", length=2, start="2024-03-01", end="2024-03-03", average_type="simple"))
+
+
+def test_adx_rejects_unsupported_average_type() -> None:
+    client = _RangeHistoryClient([])
+    with pytest.raises(ValueError, match="average_type must be 'wilders' or 'simple'"):
+        run(trend.adx(make_ctx(client), "SPY", average_type="exponential"))
+    assert not client.requests
+
+
 def test_rolling_vwap_keeps_empty_candle_positions_through_the_fetcher() -> None:
     candles = []
     for day, price in enumerate((10, 20, None, 40, 50), start=11):
