@@ -942,6 +942,160 @@ def _mock_option_chain(monkeypatch: pytest.MonkeyPatch, chain: dict[str, Any]) -
     return captured
 
 
+@pytest.fixture
+def iv_as_of(monkeypatch: pytest.MonkeyPatch) -> datetime.datetime:
+    as_of = datetime.datetime(2026, 12, 28, 21, tzinfo=datetime.timezone.utc)
+    monkeypatch.setattr(volatility, "_now", lambda: as_of)
+    return as_of
+
+
+def test_expected_move_iv_uses_supplied_percent_and_seven_calendar_days(
+    monkeypatch: pytest.MonkeyPatch, dummy_ctx: SchwabContext, iv_as_of: datetime.datetime
+) -> None:
+    captured = _mock_option_chain(monkeypatch, {})
+    result = run_tool(volatility.expected_move_iv(dummy_ctx, "SPY", "2027-01-04T16:00:00-05:00", 11.7, 737.48))
+
+    assert not captured
+    assert result["method"] == "iv_square_root_of_time"
+    assert result["iv_source"] == result["underlying_source"] == "manual_unverified"
+    assert result["implied_volatility_pct"] == 11.7
+    assert result["as_of"] == iv_as_of.isoformat()
+    assert result["expiration_at"] == "2027-01-04T21:00:00+00:00"
+    assert result["year_fraction"] == 7 / 365
+    assert result["multiplier"] == 1.0
+    assert result["expected_move"] == 11.949196
+    assert result["expected_move_percent"] == 0.016203
+    assert result["boundaries"] == {"lower_1x": 725.530804, "upper_1x": 749.429196}
+
+
+def test_expected_move_iv_uses_exact_expiry_atm_proxy_and_preserves_straddle(
+    monkeypatch: pytest.MonkeyPatch, dummy_ctx: SchwabContext, iv_as_of: datetime.datetime
+) -> None:
+    chain = {
+        "underlyingPrice": 737.48,
+        "underlying": {"quoteTime": "2026-12-28T20:40:00Z", "delayed": True},
+        "volatility": 29.0,
+        "callExpDateMap": {
+            "2027-01-04:7": {
+                "737": [{"symbol": "EXACT-C", "mark": 4.830, "volatility": 11.0, "quoteTime": "2026-12-28T20:40:00Z"}],
+                "739": [{"symbol": "FAR-C", "mark": 3.0, "volatility": 25.0}],
+            },
+            "2027-01-08:11": {"737.5": [{"symbol": "OTHER-C", "mark": 5.0, "volatility": 40.0}]},
+        },
+        "putExpDateMap": {
+            "2027-01-04:7": {
+                "737": [{"symbol": "EXACT-P", "mark": 3.710, "volatility": 12.4}],
+                "739": [{"symbol": "FAR-P", "mark": 5.0, "volatility": 25.0}],
+            },
+            "2027-01-08:11": {"737.5": [{"symbol": "OTHER-P", "mark": 5.0, "volatility": 40.0}]},
+        },
+    }
+    captured = _mock_option_chain(monkeypatch, chain)
+
+    # This UTC timestamp falls on January 4 in US Eastern time.
+    result = run_tool(volatility.expected_move_iv(dummy_ctx, "SPY", "2027-01-05T01:00:00Z"))
+
+    assert captured["from_date"] == captured["to_date"] == datetime.date(2027, 1, 4)
+    assert result["expiration_date"] == "2027-01-04"
+    assert result["year_fraction"] == (7 * 24 + 4) / (365 * 24)
+    assert result["underlying_source"] == "option_chain"
+    assert result["iv_source"] == "atm_option_chain_proxy"
+    assert result["strike"] == 737
+    assert result["call_iv_pct"] == 11.0
+    assert result["put_iv_pct"] == 12.4
+    assert result["implied_volatility_pct"] == 11.7
+    assert result["call_quote"]["symbol"] == "EXACT-C"
+    assert result["call_quote"]["freshness"] == "stale"
+    assert result["put_quote"]["symbol"] == "EXACT-P"
+    assert result["put_quote"]["freshness"] == "unknown"
+    assert result["underlying_quote_age_seconds"] == 1200
+    assert any("delayed" in warning for warning in result["warnings"])
+    assert any("IV timestamps" in warning for warning in result["warnings"])
+
+    straddle = run_tool(volatility.expected_move(dummy_ctx, "SPY", expiration_date="2027-01-04"))
+    assert straddle["method"] == "straddle_heuristic"
+    assert straddle["expected_move"] == 8.54
+    assert straddle["multiplier"] == 0.85
+    assert straddle["adjusted_move"] == 7.259
+
+    override = run_tool(volatility.expected_move_iv(dummy_ctx, "SPY", "2027-01-05T01:00:00Z", underlying_price=739))
+    assert override["underlying_source"] == "manual_unverified"
+    assert override["strike"] == 739
+    assert override["implied_volatility_pct"] == 25
+
+
+@pytest.mark.parametrize("invalid_iv", [None, 0, -999, float("nan"), float("inf")])
+def test_expected_move_iv_rejects_unavailable_contract_iv(
+    monkeypatch: pytest.MonkeyPatch, dummy_ctx: SchwabContext, iv_as_of: datetime.datetime, invalid_iv: float | None
+) -> None:
+    chain = {
+        "underlyingPrice": 100,
+        "volatility": 29,
+        "callExpDateMap": {"2027-01-04:7": {"100": [{"mark": 1, "volatility": 11}]}},
+        "putExpDateMap": {"2027-01-04:7": {"100": [{"mark": 1, "volatility": invalid_iv}]}},
+    }
+    _mock_option_chain(monkeypatch, chain)
+    with pytest.raises(ValueError, match="Both ATM contracts must have positive, finite IV"):
+        run(volatility.expected_move_iv(dummy_ctx, "SPY", "2027-01-04T16:00:00-05:00"))
+
+
+def test_expected_move_iv_rejects_contracts_for_a_different_expiration(
+    monkeypatch: pytest.MonkeyPatch, dummy_ctx: SchwabContext, iv_as_of: datetime.datetime
+) -> None:
+    _mock_option_chain(
+        monkeypatch,
+        {
+            "underlyingPrice": 100,
+            "callExpDateMap": {"2027-01-08:11": {"100": [{"mark": 1, "volatility": 12}]}},
+            "putExpDateMap": {"2027-01-08:11": {"100": [{"mark": 1, "volatility": 12}]}},
+        },
+    )
+
+    with pytest.raises(ValueError, match="for expiration 2027-01-04"):
+        run(volatility.expected_move_iv(dummy_ctx, "SPY", "2027-01-04T16:00:00-05:00"))
+
+
+def test_expected_move_iv_accepts_manual_iv_with_chain_price(
+    monkeypatch: pytest.MonkeyPatch, dummy_ctx: SchwabContext, iv_as_of: datetime.datetime
+) -> None:
+    _mock_option_chain(monkeypatch, {"underlyingPrice": 100})
+    result = run_tool(volatility.expected_move_iv(dummy_ctx, "SPY", "2027-01-04T16:00:00-05:00", 12.5))
+
+    assert result["iv_source"] == "manual_unverified"
+    assert result["underlying_source"] == "option_chain"
+    assert result["underlying_price"] == 100
+    assert result["implied_volatility_pct"] == 12.5
+    assert "The underlying quote timestamp is unavailable." in result["warnings"]
+
+
+@pytest.mark.parametrize(
+    "cutoff, price, iv, message",
+    [
+        ("2027-01-04", 100, 11, "time zone offset"),
+        ("2027-01-04T16:00:00", 100, 11, "time zone offset"),
+        ("2026-12-28T21:00:00Z", 100, 11, "must be in the future"),
+        ("2026-12-28T20:59:00Z", 100, 11, "must be in the future"),
+        ("2027-01-04T16:00:00-05:00", 100, 0, "implied_volatility_pct"),
+        ("2027-01-04T16:00:00-05:00", 100, float("inf"), "implied_volatility_pct"),
+        ("2027-01-04T16:00:00-05:00", float("nan"), 11, "underlying_price"),
+        ("2027-01-04T16:00:00-05:00", 1e308, 1e308, "numeric range"),
+    ],
+)
+def test_expected_move_iv_validates_expiry_and_inputs(
+    monkeypatch: pytest.MonkeyPatch,
+    dummy_ctx: SchwabContext,
+    iv_as_of: datetime.datetime,
+    cutoff: str,
+    price: float,
+    iv: float,
+    message: str,
+) -> None:
+    captured = _mock_option_chain(monkeypatch, {})
+    with pytest.raises(ValueError, match=message):
+        run(volatility.expected_move_iv(dummy_ctx, "SPY", cutoff, iv, price))
+    assert not captured
+
+
 def test_expected_move_targets_exact_expiry_and_reports_quote_basis(
     monkeypatch: pytest.MonkeyPatch, dummy_ctx: SchwabContext
 ) -> None:
@@ -1226,6 +1380,18 @@ def test_expected_move_exposes_heuristic_and_ratio_descriptions_to_mcp() -> None
     description = " ".join((tool.description or "").split())
     assert "no calibrated coverage probability" in description
     assert "0.02 means 2%" in description
+
+
+def test_expected_move_iv_exposes_read_only_tool_and_input_units_to_mcp() -> None:
+    server = MCPServer(name="expected-move")
+    volatility.register(server, allow_write=True)
+    tool = next(tool for tool in run(server.list_tools()) if tool.name == "expected_move_iv")
+
+    assert tool.annotations is not None and tool.annotations.read_only_hint
+    assert set(tool.input_schema["required"]) == {"symbol", "expiration_at"}
+    properties = tool.input_schema["properties"]
+    assert "time zone offset" in properties["expiration_at"]["description"]
+    assert "11.7 means 11.7%" in properties["implied_volatility_pct"]["description"]
 
 
 def test_expected_move_honors_custom_multiplier(monkeypatch, dummy_ctx):

@@ -347,6 +347,37 @@ with no calibrated probability of coverage. Despite their names, the existing
 `expected_move_percent` and `adjusted_move_percent` fields are ratios, so
 `0.02` means 2%.
 
+Use `expected_move_iv` for a separate estimate based on implied volatility.
+Pass `expiration_at` as an ISO 8601 timestamp with an offset and the actual
+cutoff for the option series. The tool selects the exact expiration date in
+US Eastern time and calculates `underlying_price × (implied_volatility_pct / 100)
+× sqrt(year_fraction)`. The year fraction uses elapsed seconds from the
+calculation time to the cutoff divided by 365 days. The estimate applies a
+unit multiplier and returns symmetric 1x price levels. `expected_move_percent`
+is a ratio.
+
+- Pass `implied_volatility_pct` explicitly to use your own annualized IV.
+  For example, `11.7` means 11.7%. Pass `underlying_price` as well to
+  calculate entirely from supplied inputs. The response identifies supplied
+  prices and IV as unverified.
+- With IV omitted, the tool averages the Schwab contract IVs for the closest
+  eligible call and put at the same strike and exact expiration. Both legs
+  need usable premiums and positive, finite IV. The response labels this
+  value as an ATM proxy and reports each IV and the available quote ages.
+  Quote timestamps describe the quotes, since the chain has no separate IV
+  timestamps for those values.
+- With price omitted, the tool uses the option chain's underlying price and
+  reports the available underlying quote timestamp and freshness warnings.
+  An unavailable input produces an error with the corresponding manual override.
+
+Thinkorswim displays series volatility for the entire expiration. This tool
+uses either the supplied IV or the specified two-contract proxy and applies
+the formula above. For the report's sample inputs of 737.48, 11.7% annualized
+IV, and exactly seven days, the estimate is about 11.95. The Thinkorswim
+series display in that sample was 9.656.
+Refresh your MCP connector's tool list if `expected_move_iv` is unavailable
+after deploying the updated image.
+
 For an underlying price of 600 and call and put premiums of 5 each, the raw
 move is 10 (about 1.67%) and the adjusted move is 8.5 (about 1.42%) at the
 default multiplier. The 1x range is 591.5–608.5 and the 2x range is 583–617.

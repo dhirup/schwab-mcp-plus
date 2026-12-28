@@ -12,17 +12,20 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 from mcp.server.mcpserver import MCPServer
+from pydantic import Field
 
 from schwab_mcp.context import SchwabContext
-from schwab_mcp.tools._dates import parse_date
+from schwab_mcp.tools._dates import parse_date, parse_datetime
 from schwab_mcp.tools._registration import register_tool
 from schwab_mcp.tools.utils import JSONType, call
 
+from ._sessions import EASTERN
 from .base import (
     EndTime,
     Interval,
     StartTime,
     Symbol,
+    _now,
     ensure_columns,
     fetch_price_frame,
     history_details,
@@ -354,10 +357,7 @@ async def expected_move(
     else:
         if not candidates:
             candidates = _paired_contracts(chain, symbol, expiry, call_price, put_price)
-        expiry, strike, call_leg, put_leg = min(
-            candidates,
-            key=lambda pair: (abs(pair[1] - underlying), pair[0], pair[1], pair[2].sort_key(), pair[3].sort_key()),
-        )
+        expiry, strike, call_leg, put_leg = _nearest_pair(candidates, underlying)
         premium_basis = "option_chain" if call_price is None and put_price is None else "mixed_unverified"
         expiration_source = "option_chain"
 
@@ -429,6 +429,121 @@ async def expected_move(
     return response
 
 
+async def expected_move_iv(
+    ctx: SchwabContext,
+    symbol: Symbol,
+    expiration_at: Annotated[
+        str, Field(description="Exact expiration cutoff with a time zone offset, e.g. 2027-01-04T16:00:00-05:00.")
+    ],
+    implied_volatility_pct: Annotated[
+        float | None,
+        Field(
+            description="Annualized IV in percentage points (11.7 means 11.7%). Defaults to an ATM call/put IV proxy."
+        ),
+    ] = None,
+    underlying_price: Annotated[
+        float | None, Field(description="Optional reference price. Defaults to the exact-expiry chain price.")
+    ] = None,
+) -> JSONType:
+    """Estimate a symmetric move as price × annualized IV × sqrt(ACT/365).
+
+    The requested chain date is the cutoff date in US Eastern time. The ATM
+    proxy averages the selected call and put contract IVs. The estimate uses
+    a unit multiplier and has no calibrated probability of coverage.
+    """
+    value = expiration_at.removesuffix("Z") + "+00:00" if expiration_at.endswith("Z") else expiration_at
+    try:
+        cutoff = parse_datetime(value)
+        if cutoff is None or cutoff.tzinfo is None:
+            raise ValueError
+        expiry = cutoff.astimezone(EASTERN).date()
+        cutoff = cutoff.astimezone(_dt.timezone.utc)
+    except (ValueError, OverflowError):
+        raise ValueError("expiration_at must be an ISO 8601 timestamp with a time zone offset") from None
+
+    manual_iv = _positive_number(implied_volatility_pct)
+    if implied_volatility_pct is not None and manual_iv is None:
+        raise ValueError("implied_volatility_pct must be positive and finite, in percentage points")
+    underlying = _positive_number(underlying_price)
+    if underlying_price is not None and underlying is None:
+        raise ValueError("underlying_price must be positive and finite")
+    if cutoff <= _now():
+        raise ValueError("expiration_at must be in the future")
+
+    chain = await _fetch_option_chain(ctx, symbol, expiry) if manual_iv is None or underlying is None else {}
+    as_of = _now()
+    time_remaining = cutoff - as_of
+    if time_remaining <= _dt.timedelta():
+        raise ValueError("expiration_at must be in the future")
+    response: dict[str, JSONType] = {"iv_source": "manual_unverified", "underlying_source": "manual_unverified"}
+    warnings: list[str] = []
+    delayed = chain.get("isDelayed") is True or chain.get("delayed") is True
+    if underlying is None:
+        underlying = _positive_number(chain.get("underlyingPrice"))
+        if underlying is None:
+            raise ValueError("No positive underlying price in the option chain. Supply underlying_price explicitly.")
+        response["underlying_source"] = "option_chain"
+        quote = chain.get("underlying")
+        timestamp = _market_timestamp(quote, ("quoteTimeInLong", "quoteTime")) if isinstance(quote, Mapping) else None
+        if timestamp is not None:
+            age = (as_of - timestamp).total_seconds()
+            response["underlying_timestamp"] = timestamp.isoformat()
+            response["underlying_quote_age_seconds"] = _round(age, 1)
+            if age < 0 or age > _QUOTE_AGE_LIMIT_SECONDS:
+                warnings.append("The underlying quote timestamp is in the future or more than 15 minutes old.")
+        else:
+            warnings.append("The underlying quote timestamp is unavailable.")
+        if delayed or (isinstance(quote, Mapping) and (quote.get("delayed") is True or quote.get("isDelayed") is True)):
+            warnings.append("Schwab flagged the underlying quote as delayed.")
+
+    iv = manual_iv
+    if iv is None:
+        candidates = _paired_contracts(chain, symbol, expiry, None, None)
+        _, strike, call_leg, put_leg = _nearest_pair(candidates, underlying)
+        call_iv = _positive_number(call_leg.contract.get("volatility"))
+        put_iv = _positive_number(put_leg.contract.get("volatility"))
+        if call_iv is None or put_iv is None:
+            raise ValueError(
+                "Both ATM contracts must have positive, finite IV. Supply implied_volatility_pct explicitly."
+            )
+        iv = call_iv / 2 + put_iv / 2
+        response.update(
+            iv_source="atm_option_chain_proxy",
+            strike=strike,
+            call_iv_pct=call_iv,
+            put_iv_pct=put_iv,
+            call_quote=_quote_details(call_leg, as_of, delayed=delayed),
+            put_quote=_quote_details(put_leg, as_of, delayed=delayed),
+        )
+        warnings.append("Schwab did not provide separate IV timestamps. Contract quote ages describe the quotes only.")
+
+    year_fraction = time_remaining / _dt.timedelta(days=365)
+    move_ratio = (iv / 100) * math.sqrt(year_fraction)
+    move = underlying * move_ratio
+    lower, upper = underlying - move, underlying + move
+    if not all(map(math.isfinite, (move_ratio, lower, upper))):
+        raise ValueError("Expected move exceeds the supported numeric range.")
+
+    response.update(
+        symbol=symbol.upper(),
+        method="iv_square_root_of_time",
+        expiration_date=expiry.isoformat(),
+        expiration_at=cutoff.isoformat(),
+        expiration_time_source="caller_supplied",
+        as_of=as_of.isoformat(),
+        time_basis="ACT/365 fixed (elapsed UTC seconds)",
+        year_fraction=year_fraction,
+        underlying_price=underlying,
+        implied_volatility_pct=iv,
+        multiplier=1.0,
+        expected_move=_round(move, 6),
+        expected_move_percent=_round(move_ratio, 6),
+        boundaries={"lower_1x": _round(lower, 6), "upper_1x": _round(upper, 6)},
+        warnings=warnings,
+    )
+    return response
+
+
 def register(
     server: MCPServer,
     *,
@@ -438,6 +553,7 @@ def register(
     """Register volatility indicator tools with the MCP server."""
     _ = allow_write
     register_tool(server, expected_move, result_transform=result_transform)
+    register_tool(server, expected_move_iv, result_transform=result_transform)
     register_tool(server, historical_volatility, result_transform=result_transform)
 
 
@@ -572,6 +688,14 @@ def _paired_contracts(
         suffix = f" for expiration {expiry.isoformat()}" if expiry is not None else ""
         raise ValueError(f"Unable to locate at-the-money call and put contracts with usable premiums{suffix}.")
     return pairs
+
+
+def _nearest_pair(
+    pairs: list[tuple[_dt.date, float, _OptionLeg, _OptionLeg]], underlying: float
+) -> tuple[_dt.date, float, _OptionLeg, _OptionLeg]:
+    return min(
+        pairs, key=lambda pair: (abs(pair[1] - underlying), pair[0], pair[1], pair[2].sort_key(), pair[3].sort_key())
+    )
 
 
 def _option_price(contract: Mapping[str, Any]) -> tuple[float, str]:

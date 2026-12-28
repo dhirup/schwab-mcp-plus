@@ -55,6 +55,11 @@ move helpers.
   discloses the selected contracts, premium sources, and available quote times.
   It estimates a heuristic straddle-based range and labels manual premiums as
   unverified.
+- `expected_move_iv()` uses an explicitly supplied expiration cutoff and
+  elapsed time on an ACT/365 basis. It takes a supplied annualized IV or
+  averages the contract IVs from the same exact-expiration ATM pair selection
+  used by the straddle tool. It reports the IV source and quote timestamps
+  separately and can calculate entirely from supplied inputs.
 
 ## Flow
 
