@@ -508,3 +508,47 @@ def test_recursive_indicators_converge_against_longer_history(indicator: str) ->
         assert row["timestamp"] == expected["timestamp"]
         for column in columns:
             assert row[column] == pytest.approx(expected[column], rel=0, abs=5e-5)
+
+
+def test_atr_automatic_warmup_converges_against_longer_history() -> None:
+    first = datetime.date(2024, 10, 1)
+    dates = [first + datetime.timedelta(days=offset) for offset in range(280)]
+    sessions = [date for date in dates if date.weekday() < 5]
+    candles = []
+    for day, session in enumerate(sessions):
+        half_range = 5 if day < len(sessions) - 100 else 1
+        candle = _candle(f"{session}T05:00:00+00:00", 100)
+        candle.update(high=100 + half_range, low=100 - half_range)
+        candles.append(candle)
+    client = _RangeHistoryClient(candles)
+    ctx = make_ctx(client)
+    end = f"{sessions[-1] + datetime.timedelta(days=1)}T05:00:00+00:00"
+    short = run(trend.atr(ctx, "SPY", end=end, points=1))
+    long = run(trend.atr(ctx, "SPY", start=f"{first}T05:00:00+00:00", end=end, points=1))
+
+    assert isinstance(short, dict) and isinstance(long, dict)
+    # The full history seeds at 10 and then decays toward 2 for 100 bars.
+    # The automatic window lies entirely in the low-range regime and seeds at 2.
+    timestamp = f"{sessions[-1]}T05:00:00+00:00"
+    expected = round(2 + 8 * (13 / 14) ** 100, 6)
+    assert short["values"] == [{"timestamp": timestamp, "atr_14": 2.0}]
+    assert long["values"] == [{"timestamp": timestamp, "atr_14": expected}]
+    assert 0 < expected - 2.0 < 0.005
+    assert 90 <= short["candles"] < 100
+    assert long["candles"] == len(sessions)
+    assert "warnings" not in short["history"]
+    assert len(client.requests) == 2
+
+
+def test_atr_reports_usable_value_when_intraday_provider_cannot_fill_warmup() -> None:
+    candles = [_candle(f"2025-07-07T14:{minute:02d}:00+00:00", 100) for minute in range(15)]
+    for candle in candles:
+        candle.update(high=101, low=99)
+    client = _RangeHistoryClient(candles)
+
+    result = run(trend.atr(make_ctx(client), "SPY", interval="1m", end="2025-07-07T15:00:00+00:00", points=1))
+
+    assert isinstance(result, dict)
+    assert result["values"] == [{"timestamp": "2025-07-07T14:14:00+00:00", "atr_14": 2.0}]
+    assert result["history"]["warnings"] == ["Warm-up and output history target not met: 15 of 90 usable candles."]
+    assert [end - start for start, end in client.requests] == [datetime.timedelta(days=days) for days in (4, 8)]

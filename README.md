@@ -223,6 +223,12 @@ For comparisons of recursive indicators such as ATR, pass an earlier `start`
 and the same `end` to allow more warm-up candles before the comparison date.
 Use the same interval and completed candles in both tools.
 
+For example, SPY daily ATR(14) for December 24, 2026 was `11.878145` with the
+90-candle automatic lookback and `11.880470` with 502 candles. The longer
+window used `start="2024-12-24T00:00:00-05:00"`,
+`end="2026-12-24T23:59:59-05:00"`, and `points=1`. It matched the
+Thinkorswim reading of `11.8805` to the displayed precision.
+
 ### Average Directional Index (ADX)
 
 `adx` defaults to Wilder's smoothing. Pass `average_type="simple"` for the
