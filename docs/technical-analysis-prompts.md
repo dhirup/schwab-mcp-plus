@@ -24,7 +24,7 @@ the requested output count. For chart comparisons, use the same interval,
 calculation settings, and completed candles. An explicit range can include
 a forming candle for some indicators. Ask the assistant to show timestamps
 and any `history` warnings when a result looks different from your chart.
-[Technical indicator history](../README.md#technical-indicator-history)
+[Technical indicator history](technical-analysis-reference.md#technical-indicator-history)
 
 ## Trend and momentum
 
@@ -88,7 +88,7 @@ resets at the regular-session open and `complete_from_open` describes coverage.
 Set `length` for a rolling window, which can cross sessions. With a daily or
 weekly interval and no `length`, the tool returns each bar’s typical price
 `(high + low + close) / 3`. Intraday requests use regular-session candles.
-[VWAP calculation and coverage](../README.md#volume-weighted-average-price-vwap)
+[VWAP calculation and coverage](technical-analysis-reference.md#volume-weighted-average-price-vwap)
 
 ### Pivot points (`pivot_points`)
 
@@ -167,4 +167,4 @@ This estimate uses annualized IV and elapsed time on an ACT/365 basis. The
 tool reports symmetric price levels, and `expected_move_percent` is a ratio.
 The Thinkorswim expiration header uses a series-level measure. For a fair
 comparison, record the method, IV source, underlying price, and cutoff used.
-[Options expected-move calculations](../README.md#options-expected-move)
+[Options expected-move calculations](technical-analysis-reference.md#options-expected-move)
