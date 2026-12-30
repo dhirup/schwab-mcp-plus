@@ -22,6 +22,7 @@ from .base import (
     compute_series_indicator,
     compute_window,
     pandas_ta,
+    true_range,
 )
 
 __all__ = ["register"]
@@ -30,15 +31,12 @@ __all__ = ["register"]
 def _simple_adx(frame: pd.DataFrame, length: int) -> pd.DataFrame:
     """Use simple averages for true range, directional movement, and DX."""
     high, low = frame["high"], frame["low"]
-    previous_close = frame["close"].shift(1)
-    ranges = pd.concat([high - low, (high - previous_close).abs(), (low - previous_close).abs()], axis=1)
-    true_range = cast(pd.Series, ranges.max(axis=1, skipna=False))
     up = high.diff()
     down = -low.diff()
     plus_movement = up.where((up > down) & (up > 0), 0.0)
     minus_movement = down.where((down > up) & (down > 0), 0.0)
 
-    movements = pd.DataFrame({"range": true_range, "plus": plus_movement, "minus": minus_movement})
+    movements = pd.DataFrame({"range": true_range(frame), "plus": plus_movement, "minus": minus_movement})
     averages = cast(pd.DataFrame, movements.rolling(length).mean())
     average_range = averages["range"]
     # Zero range implies zero directional movement. Keep warm-up NaNs.

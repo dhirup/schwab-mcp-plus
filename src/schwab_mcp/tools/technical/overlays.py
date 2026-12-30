@@ -1,12 +1,14 @@
-"""Overlay indicator tools: VWAP, pivot points, Bollinger Bands."""
+"""Overlay indicator tools: VWAP, pivot points, Bollinger Bands, Keltner Channels."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, Literal, cast
 
 import pandas as pd
 from mcp.server.mcpserver import MCPServer
+from pydantic import Field
 
 from schwab_mcp.context import SchwabContext
 from schwab_mcp.tools._registration import register_tool
@@ -28,6 +30,7 @@ from .base import (
     pandas_ta,
     requested_points,
     series_to_json,
+    true_range,
 )
 
 __all__ = ["register"]
@@ -40,6 +43,18 @@ __all__ = ["register"]
 _PIVOT_METHODS = ("standard", "fibonacci", "camarilla", "woodie", "demark", "thinkorswim")
 _VWAP_COLUMNS = ("high", "low", "close", "volume")
 _NOMINAL_SESSION_MINUTES = 390
+_KELTNER_AVERAGES = {"sma": "sma", "ema": "ema", "wma": "wma", "wilders": "rma"}
+_KELTNER_PRICE_COLUMNS = {
+    "close": ("close",),
+    "open": ("open",),
+    "high": ("high",),
+    "low": ("low",),
+    "hl2": ("high", "low"),
+    "hlc3": ("high", "low", "close"),
+    "ohlc4": ("open", "high", "low", "close"),
+}
+_KeltnerAverage = Literal["sma", "ema", "wma", "wilders"]
+_KeltnerPrice = Literal["close", "open", "high", "low", "hl2", "hlc3", "ohlc4"]
 
 
 def _compute_pivot_points(frame: pd.DataFrame, *, method: str, lookback: int | None) -> pd.DataFrame:
@@ -319,6 +334,72 @@ async def bollinger_bands(
     )
 
 
+async def keltner_channels(
+    ctx: SchwabContext,
+    symbol: Symbol,
+    length: Annotated[
+        int, Field(gt=0, strict=True, description="Number of bars for both the centerline and true-range averages.")
+    ] = 20,
+    multiplier: Annotated[
+        float, Field(gt=0, strict=True, allow_inf_nan=False, description="Positive ATR multiplier for each band.")
+    ] = 2.0,
+    price_source: Annotated[_KeltnerPrice, Field(description="Price used for the centerline.")] = "close",
+    average_type: Annotated[_KeltnerAverage, Field(description="Centerline moving average.")] = "ema",
+    true_range_average_type: Annotated[
+        _KeltnerAverage, Field(description="Moving average applied to true range.")
+    ] = "wilders",
+    interval: Interval = "1d",
+    start: StartTime = None,
+    end: EndTime = None,
+    points: Points = None,
+) -> JSONType:
+    """Compute a price moving average with upper and lower bands offset by a multiple of averaged true range."""
+    if type(length) is not int or length < 1:
+        raise ValueError("length must be a positive integer")
+    if isinstance(multiplier, bool) or not math.isfinite(multiplier) or multiplier <= 0:
+        raise ValueError("multiplier must be positive and finite")
+    if average_type not in _KELTNER_AVERAGES or true_range_average_type not in _KELTNER_AVERAGES:
+        raise ValueError("average_type and true_range_average_type must be sma, ema, wma, or wilders")
+    if price_source not in _KELTNER_PRICE_COLUMNS:
+        raise ValueError("price_source must be close, open, high, low, hl2, hlc3, or ohlc4")
+
+    price_columns = _KELTNER_PRICE_COLUMNS[price_source]
+    required_columns = ("high", "low", "close", "open") if "open" in price_columns else ("high", "low", "close")
+
+    def compute_channel(frame: pd.DataFrame) -> pd.DataFrame | None:
+        price = frame[price_columns[0]] if len(price_columns) == 1 else frame[list(price_columns)].mean(axis=1)
+        middle = pandas_ta.ma(_KELTNER_AVERAGES[average_type], price, length=length)
+        average_range = pandas_ta.ma(_KELTNER_AVERAGES[true_range_average_type], true_range(frame), length=length)
+        if middle is None or average_range is None:
+            return None
+        width = average_range * multiplier
+        return pd.DataFrame({"middle": middle, "upper": middle + width, "lower": middle - width})
+
+    minimum_bars = length + 1  # True range requires a prior close.
+    recursive = {average_type, true_range_average_type} & {"ema", "wilders"}
+    bars = compute_window(minimum_bars, multiplier=6) if recursive else minimum_bars
+    return await compute_frame_indicator(
+        ctx,
+        symbol,
+        indicator_fn=compute_channel,
+        indicator_name="keltner_channels",
+        interval=interval,
+        start=start,
+        end=end,
+        bars=bars,
+        minimum_bars=minimum_bars,
+        points=points,
+        required_columns=required_columns,
+        extra_metadata={
+            "length": length,
+            "multiplier": multiplier,
+            "price_source": price_source,
+            "average_type": average_type,
+            "true_range_average_type": true_range_average_type,
+        },
+    )
+
+
 def register(
     server: MCPServer,
     *,
@@ -330,3 +411,4 @@ def register(
     register_tool(server, vwap, result_transform=result_transform)
     register_tool(server, pivot_points, result_transform=result_transform)
     register_tool(server, bollinger_bands, result_transform=result_transform)
+    register_tool(server, keltner_channels, result_transform=result_transform)

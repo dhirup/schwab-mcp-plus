@@ -1878,6 +1878,37 @@ def test_bollinger_bands_rejects_non_positive_std_dev(dummy_ctx):
         run(overlays.bollinger_bands(dummy_ctx, "HOOD", std_dev=0.0))
 
 
+@pytest.mark.parametrize(
+    "arguments, message",
+    [
+        ({"length": 0}, "length"),
+        ({"multiplier": -1}, "multiplier"),
+        ({"multiplier": float("nan")}, "multiplier"),
+        ({"multiplier": float("inf")}, "multiplier"),
+        ({"average_type": "unknown"}, "average_type"),
+        ({"true_range_average_type": "unknown"}, "true_range_average_type"),
+        ({"price_source": "volume"}, "price_source"),
+    ],
+)
+def test_keltner_channels_validates_inputs(dummy_ctx: SchwabContext, arguments: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        run(overlays.keltner_channels(dummy_ctx, "SPY", **arguments))
+
+
+def test_keltner_channels_exposes_read_only_schema() -> None:
+    server = MCPServer(name="keltner-test")
+    overlays.register(server, allow_write=True)
+    tool = next(tool for tool in run(server.list_tools()) if tool.name == "keltner_channels")
+
+    assert tool.annotations is not None and tool.annotations.read_only_hint
+    props = tool.input_schema["properties"]
+    assert props["length"]["default"] == 20
+    assert props["multiplier"]["default"] == 2.0
+    assert set(props["average_type"]["enum"]) == {"sma", "ema", "wma", "wilders"}
+    assert set(props["true_range_average_type"]["enum"]) == set(props["average_type"]["enum"])
+    assert "ohlc4" in props["price_source"]["enum"]
+
+
 # ---------------------------------------------------------------------------
 # trend.py — validation errors
 # ---------------------------------------------------------------------------

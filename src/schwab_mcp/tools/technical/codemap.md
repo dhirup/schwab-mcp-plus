@@ -5,7 +5,7 @@
 Optional technical-analysis MCP tools. They fetch Schwab price history, convert
 candles into pandas frames, compute indicators, and return compact JSON rows for
 recent values. Available indicators include moving averages, RSI/stochastic,
-MACD/ATR/ADX, VWAP/Bollinger/pivot points, historical volatility, and expected
+MACD/ATR/ADX, VWAP, Bollinger Bands, Keltner Channels, pivot points, historical volatility, and expected
 move helpers.
 
 ## Design
@@ -21,6 +21,7 @@ move helpers.
 - `base.py` provides the shared indicator pipeline: interval normalization,
   Schwab price-history fetches, candle-to-DataFrame conversion, required-column
   validation, warm-up window sizing, and JSON serialization.
+  It also provides the true-range calculation shared by Simple ADX and Keltner Channels.
 - `_sessions.py` uses a cached XNYS schedule for regular-session intraday
   candles. It resolves exchange-local dates, filters start-stamped bars to
   completed exchange windows, and provides expected counts for VWAP coverage.
@@ -43,6 +44,9 @@ move helpers.
   uses Eastern regular sessions and reports whether each value includes a
   complete sequence from the open. The shared fetcher can retain empty candle
   positions for rolling windows.
+- `keltner_channels()` uses an independently configured price average and
+  true-range average. It applies the shared history pipeline and budgets
+  extra warm-up for recursive smoothing.
 - `historical_volatility()` estimates variation per bar and scales it by interval.
   Its intraday fetch opts out of extended hours through `fetch_price_frame()`;
   return-based methods use only consecutive regular-session bars. The response

@@ -364,6 +364,102 @@ def test_explicit_indicator_range_stays_fixed_and_reports_short_history() -> Non
     assert result["history"]["warnings"]
 
 
+@pytest.mark.parametrize(
+    "price_source, average_type, range_average_type, multiplier, expected",
+    [
+        ("hl2", "sma", "sma", 1.5, (12.5, 17.75, 7.25)),
+        ("hl2", "wma", "wilders", 2.0, (12.833333, 20.333333, 5.333333)),
+        ("close", "ema", "ema", 1.5, (13.055556, 18.805556, 7.305556)),
+    ],
+)
+def test_keltner_channels_independently_average_price_and_true_range(
+    adx_candles: list[dict[str, Any]],
+    price_source: Any,
+    average_type: Any,
+    range_average_type: Any,
+    multiplier: float,
+    expected: tuple[float, float, float],
+) -> None:
+    ctx = make_ctx(_RangeHistoryClient(adx_candles))
+    result = run(
+        overlays.keltner_channels(
+            ctx,
+            "SPY",
+            length=2,
+            multiplier=multiplier,
+            price_source=price_source,
+            average_type=average_type,
+            true_range_average_type=range_average_type,
+            start="2024-03-01",
+            end="2024-03-04",
+            points=1,
+        )
+    )
+    # The three true ranges after the initial candle are 4, 3, and 4.
+    # The last two HL2 values are 11.5 and 13.5. Closing prices are 10, 13, 11, 14.
+    assert isinstance(result, dict)
+    assert result["values"] == [
+        {
+            "timestamp": "2024-03-04T00:00:00+00:00",
+            "middle": expected[0],
+            "upper": expected[1],
+            "lower": expected[2],
+        }
+    ]
+    assert result["history"]["returned_points"] == 1
+    assert result["history"]["minimum_bars"] == 3
+    assert result["true_range_average_type"] == range_average_type
+
+
+@pytest.mark.parametrize("half_range", [0, 1])
+def test_keltner_channels_default_warmup_and_band_width(half_range: int) -> None:
+    candles = []
+    for minute in range(21):
+        candle = _candle(f"2025-07-07T14:{minute:02d}:00+00:00", 100)
+        candle.update(high=100 + half_range, low=100 - half_range)
+        candles.append(candle)
+    result = run(
+        overlays.keltner_channels(
+            make_ctx(_RangeHistoryClient(candles)), "SPY", interval="1m", end="2025-07-07T15:00:00+00:00"
+        )
+    )
+
+    assert isinstance(result, dict)
+    assert result["length"] == 20 and result["multiplier"] == 2.0
+    assert result["average_type"] == "ema" and result["true_range_average_type"] == "wilders"
+    assert result["values"] == [
+        {
+            "timestamp": "2025-07-07T14:20:00+00:00",
+            "middle": 100,
+            "upper": 100 + 4 * half_range,
+            "lower": 100 - 4 * half_range,
+        }
+    ]
+    assert result["history"]["fetch_attempts"] == 2
+    assert result["history"]["warnings"]
+
+
+def test_keltner_channels_supports_one_bar_with_ohlc4(adx_candles: list[dict[str, Any]]) -> None:
+    for candle in adx_candles:
+        candle["open"] = 13
+    result = run(
+        overlays.keltner_channels(
+            make_ctx(_RangeHistoryClient(adx_candles)),
+            "SPY",
+            length=1,
+            multiplier=1.5,
+            price_source="ohlc4",
+            average_type="ema",
+            true_range_average_type="wma",
+            start="2024-03-03",
+            end="2024-03-04",
+            points=1,
+        )
+    )
+    assert isinstance(result, dict)
+    assert result["values"] == [{"timestamp": "2024-03-04T00:00:00+00:00", "middle": 13.5, "upper": 19.5, "lower": 7.5}]
+
+
 @pytest.mark.parametrize("method, r3, s3", [("thinkorswim", 747.39, 730.59), ("standard", 745.91, 733.31)])
 def test_daily_pivots_use_prior_session_across_holiday_weekend(method: str, r3: float, s3: float) -> None:
     prior = _candle("2026-12-24T05:00:00+00:00", 740.23)

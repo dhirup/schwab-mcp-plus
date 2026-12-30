@@ -16,7 +16,7 @@ indicators and historical volatility also accept the following arguments.
 | `interval` | `1d` | Use `1m`, `5m`, `10m`, `15m`, `30m`, `1d`, or `1w`. For example, say “use 15-minute candles.” |
 | `start` | Automatic lookback | For a specific history window, give an ISO 8601 timestamp with the timezone, such as `2024-12-24T00:00:00-05:00`. |
 | `end` | Current time | For a historical comparison, give the cutoff with its timezone. The December 24, 2026 daily close example uses `2026-12-24T23:59:59-05:00`. |
-| `points` | Up to 3 recent rows | Say “show the latest value” for `1` or “show the last 10 values” for `10`. Applies to the nine chart indicators below. |
+| `points` | Up to 3 recent rows | Say “show the latest value” for `1` or “show the last 10 values” for `10`. Applies to the ten chart indicators below. |
 
 Period lengths count candles. On a 5-minute chart, `length=20` means 20
 5-minute candles. An automatic lookback budgets history for both warm-up and
@@ -111,6 +111,16 @@ prices for the calculation.
 The defaults are `length=20`, `std_dev=2.0`, and `ma_mode="sma"`. Use
 `ma_mode="ema"` for an exponential middle band. The bands are calculated
 from closing prices.
+
+### Keltner Channels (`keltner_channels`)
+
+> Use `keltner_channels` on SPY’s 15-minute candles. Set the length to 20 and the multiplier to 1.5. Use an EMA of close for the middle line and Wilder’s average of true range for the bands. Show the last five values and their timestamps.
+
+The defaults are `length=20`, `multiplier=2.0`, `price_source="close"`,
+`average_type="ema"`, and `true_range_average_type="wilders"`. Each average
+accepts `sma`, `ema`, `wma`, or `wilders`. The price source can be `close`,
+`open`, `high`, `low`, `hl2`, `hlc3`, or `ohlc4`.
+[Calculation and chart comparison](technical-analysis-reference.md#keltner-channels)
 
 ## Volatility and options
 

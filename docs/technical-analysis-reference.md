@@ -109,6 +109,33 @@ dates, regular-hours setting, and completed OHLCV bars. Compare session VWAP
 only where `complete_from_open` is true. Numerical parity with Thinkorswim
 has not been verified.
 
+## Keltner Channels
+
+`keltner_channels` returns the timestamp and `middle`, `upper`, and `lower`
+prices for each row. The middle is a moving average of `price_source`. The
+upper and lower bands add and subtract `multiplier` times the smoothed true
+range from the middle. Both averages use `length` bars. True range is the
+greatest of high minus low, the absolute distance from high to previous close,
+and the absolute distance from low to previous close.
+
+| Setting | Default | Choices |
+|---|---|---|
+| `length` | `20` | Positive whole number of bars |
+| `multiplier` | `2.0` | Positive finite number, such as `1.5` |
+| `price_source` | `close` | `open`, `high`, `low`, `close`, `hl2` (average of high and low), `hlc3` (average of high, low and close), or `ohlc4` (average of open, high, low and close) |
+| `average_type` | `ema` | `sma`, `ema`, `wma`, or `wilders` |
+| `true_range_average_type` | `wilders` | `sma`, `ema`, `wma`, or `wilders` |
+
+The first complete channel requires at least `length + 1` bars because true
+range needs the previous close. EMA and Wilder’s averages use a simple-average
+seed and benefit from extra warm-up history. The response reports the selected
+settings and the actual history used.
+
+For a Thinkorswim comparison, set displacement to zero and match the length,
+factor, price source, both average types, interval, session settings, and final
+completed candle. The supported average types are Simple, Exponential,
+Weighted, and Wilder’s. [Thinkorswim Keltner Channels study](https://toslc.thinkorswim.com/center/reference/Tech-Indicators/studies-library/G-L/KeltnerChannels.html)
+
 ## Historical Volatility
 
 `historical_volatility` uses simple returns by default (`method="close_to_close"`).

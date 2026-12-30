@@ -24,6 +24,7 @@ __all__ = [
     "frame_to_json",
     "ensure_columns",
     "compute_window",
+    "true_range",
     "history_details",
     "requested_points",
     "usable_price_rows",
@@ -253,6 +254,14 @@ def requested_points(points: int | None) -> int:
 def compute_window(length: int, *, multiplier: int = 3, min_padding: int = 20) -> int:
     """Return a padded target for one output point, including warm-up observations."""
     return max(length * multiplier, length + min_padding)
+
+
+def true_range(frame: pd.DataFrame) -> pd.Series:
+    """Compute true range, leaving the first bar undefined without a previous close."""
+    high, low = frame["high"], frame["low"]
+    previous_close = frame["close"].shift(1)
+    ranges = pd.concat([high - low, (high - previous_close).abs(), (low - previous_close).abs()], axis=1)
+    return cast(pd.Series, ranges.max(axis=1, skipna=False))
 
 
 IndicatorFn = Callable[[pd.DataFrame], pd.Series | pd.DataFrame | None]
