@@ -102,6 +102,8 @@ unset for VWAP alone.
 
 > Use `pivot_points` to show SPY’s daily Thinkorswim-style pivot levels for December 28, 2026. Set `method="thinkorswim"`, use one prior bar, and retrieve daily candles from `2026-12-24T00:00:00-05:00` through `2026-12-28T23:59:59-05:00`. Return the December 28 row.
 
+> Use `pivot_points` to show INTU’s Fibonacci monthly pivots for December 2026. Set the interval to `1mo`, set the end date to `2026-12-15`, and return one row. Show the reference month and all support and resistance levels.
+
 `method` defaults to `standard`. The other choices are `fibonacci`,
 `camarilla`, `woodie`, `demark`, and `thinkorswim`. `lookback` defaults to
 one prior bar when omitted. The `thinkorswim` method requires daily candles
@@ -109,6 +111,10 @@ and one prior bar. To get today’s pivot row during the session, include both
 the prior session and today in an explicit range with an `end` that includes
 today’s candle. The row is labeled with today’s candle and uses prior-session
 prices for the calculation.
+
+Use `1mo` for month-based pivots. Each row uses the previous completed
+calendar month. Use `1m` for one-minute candles.
+[Monthly pivot details](technical-analysis-reference.md#calendar-month-pivots)
 
 ### Bollinger Bands (`bollinger_bands`)
 

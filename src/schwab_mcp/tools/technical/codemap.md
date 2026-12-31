@@ -22,6 +22,10 @@ levels, historical volatility, and expected move helpers.
   Schwab price-history fetches, candle-to-DataFrame conversion, required-column
   validation, warm-up window sizing, and JSON serialization.
   It also provides the true-range calculation shared by Simple ADX and Keltner Channels.
+- `pivot_points(interval="1mo")` uses Schwab’s native monthly history via
+  `fetch_completed_months()`. It preserves gaps and synthesizes only the
+  target month’s label, so the existing pivot formulas see completed reference
+  months without using prices from the target month.
 - `_sessions.py` uses a cached XNYS schedule for regular-session intraday
   candles. It resolves exchange-local dates, filters start-stamped bars to
   completed exchange windows, and provides expected counts for VWAP coverage.

@@ -24,7 +24,9 @@ from .base import (
     compute_frame_indicator,
     compute_window,
     ensure_columns,
+    fetch_completed_months,
     fetch_price_frame,
+    frame_to_json,
     history_details,
     normalize_interval,
     pandas_ta,
@@ -328,6 +330,54 @@ async def vwap(
     return response
 
 
+async def _monthly_pivot_points(
+    ctx: SchwabContext,
+    symbol: str,
+    *,
+    method: str,
+    lookback: int | None,
+    start: str | None,
+    end: str | None,
+    points: Points,
+    columns: tuple[str, ...],
+) -> JSONType:
+    limit = requested_points(points)
+    window = lookback or 1
+    frame, metadata, target = await fetch_completed_months(ctx, symbol, start=start, end=end, months=window + limit - 1)
+    if any(column not in frame for column in columns):
+        raise ValueError("Monthly pivot points require price history with " + ", ".join(columns))
+    valid = frame[list(columns)].notna().all(axis=1) & frame["high"].ge(frame["low"])
+    if window >= len(frame) or not valid.iloc[-window - 1 : -1].all():
+        raise ValueError(
+            f"Monthly pivots for {target} require {window} consecutive completed calendar month(s) through {target - 1}."
+        )
+    frame = cast(pd.DataFrame, frame.where(valid, axis=0))
+    levels = _compute_pivot_points(frame, method=method, lookback=lookback)
+    levels = levels.replace([float("inf"), float("-inf")], float("nan")).dropna()
+    if target not in levels.index:
+        raise ValueError("Monthly pivot levels exceed the supported numeric range.")
+
+    levels.index = pd.DatetimeIndex(pd.PeriodIndex(levels.index).to_timestamp()).tz_localize(EASTERN)
+    values = frame_to_json(levels, limit=limit)
+    for row in values:
+        month = cast(pd.Period, pd.Period(row["timestamp"][:7], freq="M"))
+        row.update(pivot_month=str(month), reference_month=str(month - 1), reference_start_month=str(month - window))
+    history = history_details(
+        {**metadata, "minimum_bars": window, "usable_bars": int(valid.sum())}, points=limit, returned=len(values)
+    )
+    return {
+        "symbol": metadata["symbol"],
+        "interval": "1mo",
+        "method": method,
+        "lookback": lookback,
+        "start": metadata["start"],
+        "end": metadata["end"],
+        "candles": metadata["candles_returned"],
+        "values": values,
+        "history": history,
+    }
+
+
 async def pivot_points(
     ctx: SchwabContext,
     symbol: Symbol,
@@ -336,19 +386,35 @@ async def pivot_points(
         "Pivot method: standard, fibonacci, camarilla, woodie, demark, or thinkorswim (daily, one prior bar).",
     ] = "standard",
     lookback: Annotated[int | None, "Number of prior periods to consider"] = None,
-    interval: Interval = "1d",
+    interval: Annotated[
+        str, Field(description="Pivot interval: 1m, 5m, 10m, 15m, 30m, 1d, 1w, or 1mo for calendar months.")
+    ] = "1d",
     start: StartTime = None,
     end: EndTime = None,
     points: Points = None,
 ) -> JSONType:
-    """Compute pivot point support and resistance levels."""
+    """Compute pivot point support and resistance levels. Use 1mo for completed calendar-month references."""
     if lookback is not None and lookback <= 0:
         raise ValueError("lookback must be positive when provided")
-    if method.lower() == "thinkorswim" and (normalize_interval(interval) != "1d" or lookback not in (None, 1)):
+    if method.lower() == "thinkorswim" and (interval.strip().lower() != "1d" or lookback not in (None, 1)):
         raise ValueError("The thinkorswim pivot method requires interval='1d' and a lookback of one prior bar.")
 
-    minimum_bars = (lookback or 1) + 1
     columns = ("high", "low", "close", "open") if method.lower() == "demark" else ("high", "low", "close")
+    if interval.strip().lower() == "1mo":
+        if method.lower() not in _PIVOT_METHODS:
+            raise ValueError(f"Unsupported pivot method '{method}'. Choose from: {', '.join(_PIVOT_METHODS)}.")
+        return await _monthly_pivot_points(
+            ctx,
+            symbol,
+            method=method,
+            lookback=lookback,
+            start=start,
+            end=end,
+            points=points,
+            columns=columns,
+        )
+
+    minimum_bars = (lookback or 1) + 1
 
     return await compute_frame_indicator(
         ctx,

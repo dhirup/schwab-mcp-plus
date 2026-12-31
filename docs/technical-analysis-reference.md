@@ -67,6 +67,28 @@ candles. The response reports the selected `average_type`.
 
 ## Pivot Points
 
+### Calendar-month pivots
+
+Use `interval="1mo"` for native Schwab monthly candles. The row for a month
+uses the prior completed calendar month’s prices and can appear on the first
+day of the new month, including a weekend or holiday. The result labels each
+row with `pivot_month` and the most recent `reference_month`. Its timestamp
+is the start of the pivot month in US Eastern time, expressed in UTC.
+
+`end` selects the target month in US Eastern time and defaults to now. An
+optional `start` selects the first reference month. Date-only inputs are
+interpreted as Eastern dates. An automatic lookback fetches up to 120 months.
+Missing reference months produce an error for the target month. With
+`lookback` greater than one, the high and low span consecutive completed
+months. The close, and the open used by DeMark, come from the last month in
+that window.
+
+`1m` still means one minute. Monthly pivots use calendar-month boundaries.
+Thinkorswim’s built-in PivotPoints study describes a rolling monthly period.
+[Thinkorswim PivotPoints study](https://toslc.thinkorswim.com/center/reference/Tech-Indicators/studies-library/O-Q/PivotPoints)
+
+### Thinkorswim daily pivot convention
+
 Use `pivot_points` with `method="thinkorswim"` and `interval="1d"` to use
 Thinkorswim's daily third-level formulas. `R3` and `S3` extend `R2` and `S2`
 by one more full prior-session range. The pivot and the first two levels

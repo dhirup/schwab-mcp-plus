@@ -20,6 +20,7 @@ from ._sessions import CALENDAR, SessionWindow, filter_session_candles, session_
 __all__ = [
     "normalize_interval",
     "fetch_price_frame",
+    "fetch_completed_months",
     "series_to_json",
     "frame_to_json",
     "ensure_columns",
@@ -603,6 +604,71 @@ async def fetch_price_frame(
             "Schwab rejected an attempted history range. Using the available eligible candles."
         ]
     return best_frame, metadata
+
+
+async def fetch_completed_months(
+    ctx: SchwabContext,
+    symbol: str,
+    *,
+    start: str | None,
+    end: str | None,
+    months: int,
+) -> tuple[pd.DataFrame, dict[str, Any], pd.Period]:
+    """Fetch native completed month candles with a UTC month-label index."""
+
+    def boundary(value: str | None) -> _dt.datetime | None:
+        if value is not None and len(value) == 10:
+            return _dt.datetime.combine(_dt.date.fromisoformat(value), _dt.time.min, _EASTERN)
+        return _parse_timestamp(value)
+
+    now = _now()
+    as_of = min(boundary(end) or now, now)
+    target = cast(pd.Period, pd.Period(as_of.astimezone(_EASTERN).date(), freq="M"))
+    explicit_start = boundary(start)
+    if explicit_start is not None and explicit_start > as_of:
+        raise ValueError("start must be on or before the monthly pivot cutoff")
+    first = cast(
+        pd.Period,
+        pd.Period(explicit_start.astimezone(_EASTERN).date(), freq="M")
+        if explicit_start is not None
+        else target - min(months, 120),
+    )
+    if first.ordinal >= target.ordinal:
+        raise ValueError(
+            "Monthly pivots require a completed calendar month before the target month. Choose an earlier start."
+        )
+
+    request_start = first.start_time.tz_localize(_EASTERN).to_pydatetime()
+    request_end = target.start_time.tz_localize(_EASTERN).to_pydatetime() - _dt.timedelta(milliseconds=1)
+    client = ctx.price_history
+    response = await call(
+        client.get_price_history,
+        symbol,
+        period_type=client.PriceHistory.PeriodType["YEAR"],
+        frequency_type=client.PriceHistory.FrequencyType["MONTHLY"],
+        # The SDK enum supplies wire value 1 for one candle per frequency unit.
+        frequency=client.PriceHistory.Frequency["EVERY_MINUTE"],
+        start_datetime=request_start,
+        end_datetime=request_end,
+    )
+    if not isinstance(response, Mapping) or not isinstance(response.get("candles"), list):
+        raise ValueError("Unexpected Schwab monthly price history payload")
+    frame = _candles_to_dataframe(response["candles"])
+    if not frame.empty:
+        # Schwab's timestamps label the first day of the month, with an offset that varies by season.
+        frame.index = pd.DatetimeIndex(frame.index).tz_localize(None).to_period("M")
+        frame = frame.loc[~frame.index.duplicated(keep="last")].loc[first : target - 1]
+    metadata = {
+        "symbol": str(response.get("symbol") or symbol).upper(),
+        "start": request_start.astimezone(_dt.timezone.utc).isoformat(),
+        "end": as_of.isoformat(),
+        "bars_requested": months,
+        "candles_returned": len(frame),
+        "fetch_attempts": 1,
+        "candle_policy": "completed_calendar_months",
+    }
+    # Explicit calendar gaps must remain gaps when a pivot shifts or rolls its inputs.
+    return frame.reindex(pd.period_range(first, target, freq="M")), metadata, target
 
 
 def history_details(
