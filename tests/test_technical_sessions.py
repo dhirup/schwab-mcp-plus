@@ -15,7 +15,7 @@ from conftest import make_ctx, run
 from schwab.client import AsyncClient
 
 from schwab_mcp.context import SchwabContext
-from schwab_mcp.tools.technical import _sessions, base, overlays, volatility
+from schwab_mcp.tools.technical import _sessions, base, fibonacci, overlays, volatility
 from schwab_mcp.tools.utils import JSONType, SchwabAPIError
 
 STEP = dt.timedelta(minutes=5)
@@ -235,6 +235,42 @@ def test_holiday_candles_are_rejected_without_fabricating_a_session() -> None:
                 overlays.vwap, start=holiday_open.isoformat(), end=(holiday_open + 78 * STEP).isoformat()
             )
         )
+
+
+def test_intraday_fibonacci_confirms_at_bar_close_and_excludes_early_close_extras() -> None:
+    opened = EARLY_CLOSE - 6 * STEP
+    candles = _candles(opened, 7)
+    for candle, (high, low) in zip(
+        candles, [(110, 100), (105, 95), (111, 100), (120, 104), (113, 103), (119, 104), (135, 89)], strict=True
+    ):
+        candle.update(high=high, low=low, close=(high + low) / 2)
+    api = HistoryAPI(candles)
+    api.ignore_bounds = True
+    at_confirmation = EARLY_CLOSE - STEP
+    with pytest.raises(ValueError, match="No confirmed swing"):
+        run(
+            api.invoke(
+                fibonacci.fibonacci_levels,
+                lookback=7,
+                confirmation_bars=1,
+                end=(at_confirmation - dt.timedelta(seconds=1)).isoformat(),
+            )
+        )
+
+    confirmed = run(
+        api.invoke(fibonacci.fibonacci_levels, lookback=7, confirmation_bars=1, end=at_confirmation.isoformat())
+    )
+    later = run(
+        api.invoke(fibonacci.fibonacci_levels, lookback=7, confirmation_bars=1, end=(EARLY_CLOSE + STEP).isoformat())
+    )
+    assert confirmed["direction"] == "up"
+    assert confirmed["available_at"] == at_confirmation.isoformat()
+    assert later["direction"] == "down"
+    assert later["available_at"] == EARLY_CLOSE.isoformat()
+    assert later["anchors"]["low"]["price"] == 103
+    assert later["anchors"]["high"]["price"] == 120
+    assert later["selection"]["last_bar"] == (EARLY_CLOSE - STEP).isoformat()
+    assert later["history"]["session_calendar"] == "XNYS"
 
 
 def test_explicit_regular_range_omits_a_bar_forming_at_the_current_time(monkeypatch: pytest.MonkeyPatch) -> None:

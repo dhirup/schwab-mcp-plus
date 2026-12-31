@@ -128,6 +128,22 @@ accepts `sma`, `ema`, `wma`, or `wilders`. The price source can be `close`,
 `open`, `high`, `low`, `hl2`, `hlc3`, or `ohlc4`.
 [Calculation and chart comparison](technical-analysis-reference.md#keltner-channels)
 
+### Fibonacci levels (`fibonacci_levels`)
+
+> Use `fibonacci_levels` for INTU with a manual swing high of 483.16 and a swing low of 252.84. Use the downward direction. Show the retracements and the 1.272 and 1.618 extensions.
+
+> Use `fibonacci_levels` to find the latest confirmed up swing in the last 100 completed daily SPY candles. Require three bars on each side of each pivot. Show both anchor prices, their candle dates, and when each was confirmed.
+
+Supply `swing_high` and `swing_low` for manual mode. You can add
+`swing_high_at` and `swing_low_at` to infer `direction` from their order.
+Manual mode otherwise defaults to `up`. For automatic mode, omit the anchor
+prices and supply `lookback`. `confirmation_bars` defaults to `2`, and
+`direction` can be `up`, `down`, or omitted for either. Use `end` for a
+historical cutoff. This tool returns levels for one swing.
+
+`extension_ratios` defaults to `[1.272, 1.618, 2.0, 2.618]`. To omit the
+extensions, use an empty list. [Ratios and anchor selection](technical-analysis-reference.md#fibonacci-levels)
+
 ## Volatility and options
 
 ### Historical volatility (`historical_volatility`)

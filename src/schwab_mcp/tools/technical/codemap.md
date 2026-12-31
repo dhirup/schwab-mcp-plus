@@ -5,8 +5,8 @@
 Optional technical-analysis MCP tools. They fetch Schwab price history, convert
 candles into pandas frames, compute indicators, and return compact JSON rows for
 recent values. Available indicators include moving averages, RSI/stochastic,
-MACD/ATR/ADX, VWAP, Bollinger Bands, Keltner Channels, pivot points, historical volatility, and expected
-move helpers.
+MACD/ATR/ADX, VWAP, Bollinger Bands, Keltner Channels, pivot points, Fibonacci
+levels, historical volatility, and expected move helpers.
 
 ## Design
 
@@ -49,6 +49,10 @@ move helpers.
 - `keltner_channels()` uses an independently configured price average and
   true-range average. It applies the shared history pipeline and budgets
   extra warm-up for recursive smoothing.
+- `fibonacci.py` computes two-anchor retracements and extensions from manual
+  anchors or the latest compatible confirmed swing. Automatic selection uses
+  bounded completed-candle history and reports the confirmation time of each
+  anchor separately from its candle timestamp.
 - `historical_volatility()` estimates variation per bar and scales it by interval.
   Its intraday fetch opts out of extended hours through `fetch_price_frame()`;
   return-based methods use only consecutive regular-session bars. The response
@@ -73,7 +77,7 @@ move helpers.
    `technical.register()`.
 2. `technical.register()` logs a warning (install `schwab-mcp-plus[ta]`) and returns
    if `pandas_ta_classic` is not installed; otherwise it imports `moving_average`, `momentum`, `trend`,
-   `overlays`, and `volatility`, then calls each module's `register()`.
+   `overlays`, `fibonacci`, and `volatility`, then calls each module's `register()`.
 3. An indicator invocation validates local parameters and sets a minimum bar
    count and warm-up target. Tools that return a series add the requested
    output rows to the target, counting the first row in the warm-up budget.

@@ -37,13 +37,16 @@ directory and starts the MCP server automatically.
 
 ## Technical analysis and options
 
-The 13 technical tools cover trend, momentum, price overlays, historical
+The 14 technical tools cover trend, momentum, price overlays, historical
 volatility, and options expected move. Use the
 [ChatGPT and Claude prompt guide](docs/technical-analysis-prompts.md) for
 copy-ready examples, arguments, and defaults.
 
 Keltner Channels support separate moving averages for the centerline and
 true range. [Keltner Channels settings](docs/technical-analysis-reference.md#keltner-channels)
+
+Fibonacci retracements and extensions use manual prices or automatically
+confirmed swing anchors. [Fibonacci levels](docs/technical-analysis-reference.md#fibonacci-levels)
 
 ### Technical Indicator History
 

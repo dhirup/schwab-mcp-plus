@@ -160,6 +160,58 @@ factor, price source, both average types, interval, session settings, and final
 completed candle. The supported average types are Simple, Exponential,
 Weighted, and Wilder’s. [Thinkorswim Keltner Channels study](https://toslc.thinkorswim.com/center/reference/Tech-Indicators/studies-library/G-L/KeltnerChannels.html)
 
+## Fibonacci levels
+
+`fibonacci_levels` uses the price difference between two swing anchors. For
+an up swing, the low is the start and the high is the end. For a down swing,
+the order reverses. Fibonacci pivot points are available through `pivot_points`.
+
+| Output | Formula | Ratios |
+|---|---|---|
+| Retracements | `end_price − ratio × (end_price − start_price)` | `0`, `0.236`, `0.382`, `0.5`, `0.618`, `0.786`, `1` |
+| Two-anchor extensions | `start_price + ratio × (end_price − start_price)` | Defaults to `1.272`, `1.618`, `2`, and `2.618`. Pass `extension_ratios` to customize or an empty list to omit. |
+
+The two-anchor extension measures from the swing start. Thinkorswim also
+offers a drawing with a separate projection anchor. Match the anchor prices,
+direction, and ratio convention when comparing with a chart.
+[Thinkorswim Fibonacci extensions drawing](https://toslc.thinkorswim.com/center/reference/Drawings/Fibonacci/Fibonacci-Extensions)
+
+### Manual anchors
+
+Provide positive `swing_high` and `swing_low` prices with the high above the
+low. Optional `swing_high_at` and `swing_low_at` accept ISO 8601 dates or
+timestamps. Dates and timestamps without offsets are interpreted in UTC.
+When both are supplied, their order sets `direction`. An explicit `up` or
+`down` must agree. If one or both timestamps are omitted and no direction is
+given, the tool assumes `up`. The tool uses supplied anchors directly.
+
+### Automatic anchors
+
+Omit the manual anchors and supply `lookback` in completed bars. The default
+`interval` is `1d`. Intraday requests use the regular US equity session.
+`confirmation_bars` defaults to `2`, and `lookback` must be at least
+`2 × confirmation_bars + 2`. To evaluate a past cutoff, pass `end` with its
+timezone. The detector scans the latest eligible bars up to that cutoff.
+
+1. A high must be strictly higher than the highs of the specified number of
+   bars on both sides. A low must be strictly lower than the corresponding
+   lows. Comparisons use the returned candle sequence and require valid bars
+   within the window. Equal extrema and candles that qualify as both a high
+   and a low are skipped.
+2. The detector processes confirmed pivots in order. For consecutive pivots
+   of the same kind, it keeps the more extreme price and retains the earlier
+   anchor if prices tie.
+3. The result uses the latest confirmed opposite-anchor pair in the requested
+   direction, or in either direction if omitted. A shorter or longer window
+   can select a different swing.
+
+An automatic anchor’s `timestamp` identifies its candle. `confirmed_at`
+reports when the last required candle on its right is complete. For daily
+and weekly data, completion uses the technical history cutoff of 8 p.m.
+Eastern on the daily date or Friday, respectively. `available_at` records
+when both anchors were confirmed. The levels are available from that time
+onward. `selection` reports the scanned range and confirmation settings.
+
 ## Historical Volatility
 
 `historical_volatility` uses simple returns by default (`method="close_to_close"`).

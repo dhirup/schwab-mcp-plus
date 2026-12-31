@@ -57,6 +57,7 @@ _MODULE_PATHS: tuple[str, ...] = (
     "schwab_mcp.tools.technical.momentum",
     "schwab_mcp.tools.technical.trend",
     "schwab_mcp.tools.technical.overlays",
+    "schwab_mcp.tools.technical.fibonacci",
     "schwab_mcp.tools.technical.volatility",
 )
 _LOADED_MODULES: dict[str, ModuleType] = {}
