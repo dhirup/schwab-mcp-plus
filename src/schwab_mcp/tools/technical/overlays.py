@@ -125,6 +125,29 @@ def _compute_pivot_points(frame: pd.DataFrame, *, method: str, lookback: int | N
     return result
 
 
+def _session_vwap_std_dev(typical: pd.Series, volume: pd.Series, session_dates: pd.Series) -> pd.Series:
+    """Compute cumulative volume-weighted population deviation using centered online moments."""
+    deviations = []
+    previous_session = None
+    anchor = mean = variance = total_weight = 0.0
+    for price, weight, session in zip(typical, volume.fillna(0), session_dates, strict=True):
+        if session != previous_session:
+            previous_session = session
+            anchor = mean = variance = total_weight = 0.0
+        if weight > 0:
+            if total_weight == 0:
+                anchor = price
+            new_total = total_weight + weight
+            prior_fraction, new_fraction = total_weight / new_total, weight / new_total
+            delta = (price - anchor) - mean
+            # Merge the running population variance with the one-price distribution of this bar.
+            variance = prior_fraction * variance + prior_fraction * new_fraction * delta * delta
+            mean += new_fraction * delta
+            total_weight = new_total
+        deviations.append(math.sqrt(variance) if total_weight > 0 else math.nan)
+    return pd.Series(deviations, index=typical.index)
+
+
 async def vwap(
     ctx: SchwabContext,
     symbol: Symbol,
@@ -135,12 +158,32 @@ async def vwap(
     start: StartTime = None,
     end: EndTime = None,
     points: Points = None,
+    upper_multiplier: Annotated[
+        float | None,
+        Field(
+            ge=0,
+            allow_inf_nan=False,
+            strict=True,
+            description="Upper band deviations for intraday session VWAP. If only the lower multiplier is specified, defaults to 2.",
+        ),
+    ] = None,
+    lower_multiplier: Annotated[
+        float | None,
+        Field(
+            ge=0,
+            allow_inf_nan=False,
+            strict=True,
+            description="Lower band deviations as a nonnegative distance. If only the upper multiplier is specified, defaults to 2.",
+        ),
+    ] = None,
 ) -> JSONType:
     """Compute HLC3 volume-weighted prices from Schwab candles.
 
     Intraday values use the XNYS regular-session calendar, including early closes.
     Rolling windows can cross sessions. Default intraday VWAP resets at the
     session open and reports when the available candles leave it incomplete.
+    Supply either multiplier to add volume-weighted standard deviation bands
+    to intraday session VWAP. Omit length when requesting bands.
     """
     if length is not None and (type(length) is not int or length <= 0):
         raise ValueError("length must be positive when provided")
@@ -148,6 +191,13 @@ async def vwap(
     limit = requested_points(points)
     interval_key = normalize_interval(interval)
     bar_minutes = int(interval_key[:-1]) if interval_key.endswith("m") else None
+    bands_requested = upper_multiplier is not None or lower_multiplier is not None
+    if bands_requested and (length is not None or bar_minutes is None):
+        raise ValueError("VWAP bands require an intraday interval with length omitted (session VWAP).")
+    for name, multiplier in (("upper_multiplier", upper_multiplier), ("lower_multiplier", lower_multiplier)):
+        if multiplier is not None and (isinstance(multiplier, bool) or not math.isfinite(multiplier) or multiplier < 0):
+            raise ValueError(f"{name} must be nonnegative and finite")
+
     if length is not None:
         mode = "rolling"
         bars = length + limit - 1
@@ -190,7 +240,7 @@ async def vwap(
     typical = high.add(low).add(close).div(3)
     weighted = typical.mul(volume)
 
-    complete = None
+    complete = dispersion = None
     windows: list[SessionWindow] = metadata.get("session_windows", [])
     if length is not None:
         weight_sum = cast(pd.Series, volume.rolling(length, min_periods=length).sum())
@@ -207,6 +257,8 @@ async def vwap(
         adjacent = times.diff().eq(pd.Timedelta(minutes=bar_minutes))
         from_open = adjacent.where(session_dates.duplicated(), open_bar) & valid
         complete = from_open.groupby(session_dates).cummin()
+        if bands_requested:
+            dispersion = _session_vwap_std_dev(typical, volume, session_dates)
     else:
         weight_sum, price_sum = volume, weighted
 
@@ -241,7 +293,7 @@ async def vwap(
                 f"Latest regular session has {observed} of {latest.expected_bars} expected candles in the requested window."
             )
 
-    return {
+    response: dict[str, JSONType] = {
         "symbol": metadata["symbol"],
         "interval": metadata["interval"],
         "length": length,
@@ -257,6 +309,23 @@ async def vwap(
         "candles": metadata["candles_returned"],
         "history": history,
     }
+    if dispersion is not None:
+        upper = 2.0 if upper_multiplier is None else upper_multiplier
+        lower = 2.0 if lower_multiplier is None else lower_multiplier
+        for row in values:
+            timestamp = pd.Timestamp(row["timestamp"])
+            deviation = float(dispersion.loc[timestamp])
+            center = float(vwap_series.loc[timestamp])
+            upper_band, lower_band = center + upper * deviation, center - lower * deviation
+            if not all(map(math.isfinite, (deviation, upper_band, lower_band))):
+                raise ValueError("VWAP bands exceed the supported numeric range.")
+            row.update(std_dev=round(deviation, 6), upper_band=round(upper_band, 6), lower_band=round(lower_band, 6))
+        response["bands"] = {
+            "variance": "volume_weighted_population",
+            "upper_multiplier": upper,
+            "lower_multiplier": lower,
+        }
+    return response
 
 
 async def pivot_points(

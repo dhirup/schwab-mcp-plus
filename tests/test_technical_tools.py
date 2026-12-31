@@ -1861,6 +1861,32 @@ def test_vwap_without_length_on_daily_bars_returns_per_bar_hlc3(monkeypatch, dum
     assert result["values"][-1]["vwap"] == pytest.approx((15 + 13 + 15) / 3)
 
 
+@pytest.mark.parametrize(
+    "arguments, message",
+    [
+        ({"interval": "1d", "upper_multiplier": 2}, "bands require an intraday interval"),
+        ({"interval": "5m", "length": 3, "lower_multiplier": 2}, "length omitted"),
+        ({"interval": "5m", "upper_multiplier": float("nan")}, "upper_multiplier must be nonnegative and finite"),
+        ({"interval": "5m", "lower_multiplier": -2}, "lower_multiplier must be nonnegative and finite"),
+        ({"interval": "5m", "lower_multiplier": float("inf")}, "lower_multiplier must be nonnegative and finite"),
+    ],
+)
+def test_vwap_bands_validate_inputs(dummy_ctx: SchwabContext, arguments: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        run(overlays.vwap(dummy_ctx, "SPY", **arguments))
+
+
+def test_vwap_band_multipliers_are_optional_in_mcp_schema() -> None:
+    server = MCPServer(name="vwap-bands-test")
+    overlays.register(server, allow_write=True)
+    tool = next(tool for tool in run(server.list_tools()) if tool.name == "vwap")
+
+    assert tool.annotations is not None and tool.annotations.read_only_hint
+    assert tool.input_schema["required"] == ["symbol"]
+    for name in ("upper_multiplier", "lower_multiplier"):
+        assert tool.input_schema["properties"][name]["default"] is None
+
+
 def test_vwap_raises_when_rolling_length_exceeds_history(monkeypatch, dummy_ctx, ohlcv_data):
     frame, metadata = ohlcv_data
     _patch_price_frame(monkeypatch, overlays, frame, metadata)

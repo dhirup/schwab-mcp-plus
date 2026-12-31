@@ -43,7 +43,9 @@ move helpers.
   over supplied bars, including zero-volume positions. Default intraday VWAP
   uses Eastern regular sessions and reports whether each value includes a
   complete sequence from the open. The shared fetcher can retain empty candle
-  positions for rolling windows.
+  positions for rolling windows. Optional session bands use cumulative
+  volume-weighted population deviation of the same HLC3 prices and reset at
+  the same session boundary.
 - `keltner_channels()` uses an independently configured price average and
   true-range average. It applies the shared history pipeline and budgets
   extra warm-up for recursive smoothing.

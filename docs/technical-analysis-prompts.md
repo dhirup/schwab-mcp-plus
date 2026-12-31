@@ -81,6 +81,8 @@ represent +DI and −DI, with the length appended to their names.
 
 > Use `vwap` to show SPY’s latest five 5-minute regular-session VWAP values. Tell me whether the last value includes every expected bar from the session open.
 
+> Use `vwap` to show SPY’s latest five 5-minute regular-session VWAP values and bands at two standard deviations above and below VWAP. Include `complete_from_open` and any history warnings.
+
 > Use `vwap` to show the latest 20-bar rolling VWAP for SPY on 5-minute candles.
 
 `length` defaults to unset. With an intraday interval and no `length`, VWAP
@@ -88,6 +90,10 @@ resets at the regular-session open and `complete_from_open` describes coverage.
 Set `length` for a rolling window, which can cross sessions. With a daily or
 weekly interval and no `length`, the tool returns each bar’s typical price
 `(high + low + close) / 3`. Intraday requests use regular-session candles.
+For session bands, set `upper_multiplier` and `lower_multiplier` to
+nonnegative distances from VWAP. For ±2 bands, pass `2` for both sides.
+If you supply only one multiplier, the other defaults to `2`. Leave both
+unset for VWAP alone.
 [VWAP calculation and coverage](technical-analysis-reference.md#volume-weighted-average-price-vwap)
 
 ### Pivot points (`pivot_points`)

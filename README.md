@@ -58,6 +58,7 @@ and distinct volatility rank and percentile fields.
 This project enhances the existing `vwap` tool with exchange-aware session
 resets, a fixed-length rolling window, and a flag that shows whether session
 data is complete from the open. Sessions account for holidays and early closes.
+Session VWAP also supports optional volume-weighted standard deviation bands.
 [VWAP calculation and coverage](docs/technical-analysis-reference.md#volume-weighted-average-price-vwap)
 
 ### Options Expected Move

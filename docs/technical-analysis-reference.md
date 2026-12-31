@@ -104,10 +104,34 @@ On daily and weekly intervals without `length`, each candle's HLC3 is returned
 as a per-bar value. Intraday timestamps remain in UTC, and the response
 identifies the calculation mode, anchor, session, and price and volume basis.
 
+### Session standard deviation bands
+
+Pass `upper_multiplier` or `lower_multiplier` on an intraday VWAP request
+with `length` omitted. Both multipliers are nonnegative distances. Supplying
+one enables both bands and uses `2` for the omitted side. For ±2 bands,
+pass `upper_multiplier=2` and `lower_multiplier=2`. Setting either side to
+`0` places that band at VWAP. Omitting both returns the existing VWAP fields.
+
+For each bar, let `p` be `(high + low + close) / 3` and `w` be its volume.
+The bands use the cumulative volume-weighted population variance
+`Σ(w × (p − VWAP)²) / Σ(w)` over the same valid bars as session VWAP. Each
+result contains `std_dev` as the square root of that variance, `upper_band`
+as VWAP plus `upper_multiplier × std_dev`, and `lower_band` as VWAP minus
+`lower_multiplier × std_dev`. The response reports the multipliers and
+variance convention under `bands`.
+
+The calculation resets at the XNYS regular-session open. A zero-volume bar
+contributes no weight and can retain complete coverage. A missing or invalid
+bar makes subsequent results partial. The existing `complete_from_open` flag
+and `history` warnings cover the bands as well as VWAP. A single positive-volume
+bar has zero dispersion. There is no result until the available bars have
+positive volume.
+
 For a Thinkorswim comparison, use the same symbol, candle interval, session
-dates, regular-hours setting, and completed OHLCV bars. Compare session VWAP
-only where `complete_from_open` is true. Numerical parity with Thinkorswim
-has not been verified.
+dates, regular-hours setting, and completed OHLCV bars. Compare values where
+`complete_from_open` is true. The bands here use the typical price of each
+Schwab bar. Thinkorswim’s input price data may differ.
+[Thinkorswim VWAP study](https://toslc.thinkorswim.com/center/reference/Tech-Indicators/studies-library/V-Z/VWAP)
 
 ## Keltner Channels
 

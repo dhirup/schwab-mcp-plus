@@ -111,6 +111,79 @@ def test_early_close_vwap_excludes_boundary_and_reports_complete_session() -> No
     assert "warnings" not in exact["history"]
 
 
+def test_session_vwap_bands_match_weighted_population_variance_and_reset_at_open() -> None:
+    prior_open = EARLY_OPEN - dt.timedelta(days=1)
+    prior = _candles(prior_open, 78)
+    early = _candles(EARLY_OPEN, 43)
+    early[0]["volume"] = 0
+    early[3]["volume"] = 0
+    api = HistoryAPI(prior + early)
+    api.ignore_bounds = True
+    dates = {"start": prior_open.isoformat(), "end": EARLY_CLOSE.isoformat(), "points": 120}
+    result = run(api.invoke(overlays.vwap, upper_multiplier=2, lower_multiplier=1.5, **dates))
+    plain = run(api.invoke(overlays.vwap, **dates))
+
+    assert result["history"] == plain["history"]
+    assert result["bands"] == {
+        "variance": "volume_weighted_population",
+        "upper_multiplier": 2.0,
+        "lower_multiplier": 1.5,
+    }
+    assert result["values"][78]["timestamp"] == (EARLY_OPEN + STEP).isoformat()
+    assert result["values"][78]["std_dev"] == 0
+    assert result["values"][79]["std_dev"] == result["values"][80]["std_dev"]
+    assert result["values"][-1]["timestamp"] == (EARLY_CLOSE - STEP).isoformat()
+    assert result["history"]["latest_session"]["expected_bars"] == 42
+
+    index = 0
+    for session in (prior, early[:42]):
+        for end in range(1, len(session) + 1):
+            sample = [((bar["high"] + bar["low"] + bar["close"]) / 3, bar["volume"]) for bar in session[:end]]
+            weight = math.fsum(volume for _, volume in sample)
+            if not weight:
+                continue
+            mean = math.fsum(price * volume for price, volume in sample) / weight
+            deviation = math.sqrt(math.fsum(volume * (price - mean) ** 2 for price, volume in sample) / weight)
+            row = result["values"][index]
+            assert {key: row[key] for key in ("timestamp", "vwap", "complete_from_open")} == plain["values"][index]
+            assert row["complete_from_open"] is True
+            assert row["std_dev"] == pytest.approx(deviation, rel=0, abs=5.01e-7)
+            assert row["upper_band"] == pytest.approx(mean + 2 * deviation, rel=0, abs=5.01e-7)
+            assert row["lower_band"] == pytest.approx(mean - 1.5 * deviation, rel=0, abs=5.01e-7)
+            index += 1
+    assert index == len(result["values"]) == len(plain["values"])
+
+
+def test_session_vwap_bands_keep_partial_history_warnings_and_stable_small_deviations() -> None:
+    rows = _candles(EARLY_OPEN, 5)
+    first, invalid, last = rows[1], rows[2], rows[4]
+    first.update(high=1e12, low=1e12, close=1e12, volume=100)
+    invalid.update(high=1, low=2, close=1.5, volume=1e9)
+    last.update(high=1e12 + 0.25, low=1e12 + 0.25, close=1e12 + 0.25, volume=100)
+    api = HistoryAPI([first, invalid, last])
+    result = run(
+        api.invoke(
+            overlays.vwap,
+            start=EARLY_OPEN.isoformat(),
+            end=(EARLY_OPEN + 4 * STEP).isoformat(),
+            lower_multiplier=0,
+        )
+    )
+
+    assert result["bands"]["upper_multiplier"] == 2
+    assert result["values"][-1] == {
+        "timestamp": (EARLY_OPEN + 4 * STEP).isoformat(),
+        "vwap": 1e12 + 0.125,
+        "std_dev": 0.125,
+        "upper_band": 1e12 + 0.375,
+        "lower_band": 1e12 + 0.125,
+        "complete_from_open": False,
+    }
+    assert len(result["values"]) == 2
+    assert result["history"]["latest_session"]["usable_bars"] == 2
+    assert any("partial values" in warning for warning in result["history"]["warnings"])
+
+
 @pytest.mark.parametrize("length, expected", [(3, 739.592471), (5, 739.516478)])
 def test_rolling_vwap_preserves_live_reference_and_excludes_early_close(length: int, expected: float) -> None:
     data = [
